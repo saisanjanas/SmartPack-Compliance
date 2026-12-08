@@ -1,0 +1,108 @@
+
+{
+  "knowledge_base": "SmartPack Compliance",
+  "regulation": "Legal Metrology (Packaged Commodities) Rules, 2011",
+  "rule": "Rule 6",
+  "version": "1.0",
+  "verification_notice": "These are preliminary research records. Exact legal provisions, amendments, applicability, exemptions and mandatory status must be verified against authoritative current sources before production use.",
+  "requirements": [
+    {
+      "rule_id": "R6_01",
+      "requirement": "Manufacturer, packer and importer details",
+      "explanation": "Identify the relevant manufacturer, packer or importer declaration on the package.",
+      "applicability": "To be verified according to product type and applicable exemptions.",
+      "mandatory_status": "Pending legal verification",
+      "legal_reference": "Rule 6 - exact clause to be verified",
+      "validation_method": "Text extraction and declaration presence check",
+      "expected_output": "Extracted business name and address, if present",
+      "violation_message": "Relevant manufacturer, packer or importer details could not be detected.",
+      "source_document": "Packaged Commodities Rules, 2011",
+      "verification_status": "PENDING_VERIFICATION",
+      "research_notes": "Verify exact declaration wording, address requirements and applicability."
+    },
+    {
+      "rule_id": "R6_02",
+      "requirement": "Generic name of commodity",
+      "explanation": "Identify the common or generic name describing the packaged commodity.",
+      "applicability": "To be verified according to commodity category and applicable provisions.",
+      "mandatory_status": "Pending legal verification",
+      "legal_reference": "Rule 6 - exact clause to be verified",
+      "validation_method": "Product name and commodity declaration extraction",
+      "expected_output": "Detected generic commodity name",
+      "violation_message": "Generic commodity name could not be detected.",
+      "source_document": "Packaged Commodities Rules, 2011",
+      "verification_status": "PENDING_VERIFICATION",
+      "research_notes": "Distinguish brand name from generic commodity description."
+    },
+    {
+      "rule_id": "R6_03",
+      "requirement": "Net quantity declaration",
+      "explanation": "Identify the declared net quantity of the packaged commodity and its unit.",
+      "applicability": "To be verified according to commodity type, measurement method and exemptions.",
+      "mandatory_status": "Pending legal verification",
+      "legal_reference": "Rule 6 - exact clause to be verified",
+      "validation_method": "Regular expression extraction and unit normalization",
+      "expected_output": "Quantity value and measurement unit",
+      "violation_message": "Net quantity declaration could not be detected.",
+      "source_document": "Packaged Commodities Rules, 2011",
+      "verification_status": "PENDING_VERIFICATION",
+      "research_notes": "Verify permitted units, declaration format and special commodity requirements."
+    },
+    {
+      "rule_id": "R6_04",
+      "requirement": "Month and year declaration",
+      "explanation": "Identify relevant month and year declarations appearing on the package.",
+      "applicability": "To be verified against current provisions, amendments and exemptions.",
+      "mandatory_status": "Pending legal verification",
+      "legal_reference": "Rule 6 - exact clause to be verified",
+      "validation_method": "Date pattern extraction and contextual classification",
+      "expected_output": "Detected month and year with declaration context",
+      "violation_message": "Applicable month and year declaration could not be detected.",
+      "source_document": "Packaged Commodities Rules, 2011",
+      "verification_status": "PENDING_VERIFICATION",
+      "research_notes": "Do not confuse manufacture date, packing date, expiry date and best-before information."
+    },
+    {
+      "rule_id": "R6_05",
+      "requirement": "Maximum Retail Price (MRP)",
+      "explanation": "Identify the declared maximum retail price on the package.",
+      "applicability": "To be verified according to applicable provisions and exemptions.",
+      "mandatory_status": "Pending legal verification",
+      "legal_reference": "Rule 6 - exact clause to be verified",
+      "validation_method": "Currency and price pattern extraction",
+      "expected_output": "Detected MRP amount and currency context",
+      "violation_message": "Applicable MRP declaration could not be detected.",
+      "source_document": "Packaged Commodities Rules, 2011",
+      "verification_status": "PENDING_VERIFICATION",
+      "research_notes": "Verify price declaration wording, tax inclusion requirements and applicable exemptions."
+    },
+    {
+      "rule_id": "R6_06",
+      "requirement": "Consumer care details",
+      "explanation": "Identify consumer complaint contact information declared on the package.",
+      "applicability": "To be verified according to applicable provisions and exemptions.",
+      "mandatory_status": "Pending legal verification",
+      "legal_reference": "Rule 6 - exact clause to be verified",
+      "validation_method": "Email, telephone number and address extraction",
+      "expected_output": "Detected consumer care contact information",
+      "violation_message": "Applicable consumer care details could not be detected.",
+      "source_document": "Packaged Commodities Rules, 2011",
+      "verification_status": "PENDING_VERIFICATION",
+      "research_notes": "Verify the exact contact details required and accepted declaration formats."
+    },
+    {
+      "rule_id": "R6_07",
+      "requirement": "Dimensions and unit declarations",
+      "explanation": "Identify relevant quantity, measurement and dimension declarations.",
+      "applicability": "To be verified according to commodity type and applicable provisions.",
+      "mandatory_status": "Pending legal verification",
+      "legal_reference": "Rule 6 - exact clause to be verified",
+      "validation_method": "Numeric value and measurement unit extraction",
+      "expected_output": "Detected dimensions or measurement declarations",
+      "violation_message": "Applicable measurement declaration could not be detected.",
+      "source_document": "Packaged Commodities Rules, 2011",
+      "verification_status": "PENDING_VERIFICATION",
+      "research_notes": "Verify which measurements are applicable to the particular commodity."
+    }
+  ]
+}
