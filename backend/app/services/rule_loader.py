@@ -3,18 +3,12 @@ import json
 from pathlib import Path
 
 
-# Locate the main SmartPack project directory
 BASE_DIR = Path(__file__).resolve().parents[3]
-
-# Regulatory JSON file
 JSON_FILE = BASE_DIR / "Regulatory_Knowledge" / "rule_6.json"
 
 
 def load_research_records():
-    """
-    Load preliminary regulatory research records.
-    These records are not automatically treated as verified law.
-    """
+    """Load preliminary regulatory research records."""
 
     if not JSON_FILE.exists():
         raise FileNotFoundError(
@@ -33,49 +27,40 @@ def load_research_records():
     return data
 
 
-def get_verified_rules():
-    """
-    Return only records explicitly marked as legally verified.
-    """
+def get_all_rules():
+    """Return all research records, including pending records."""
 
     data = load_research_records()
+    return data["requirements"]
 
-    verified_rules = [
-        rule
-        for rule in data["requirements"]
+
+def get_verified_rules():
+    """Return only legally verified rules."""
+
+    return [
+        rule for rule in get_all_rules()
         if rule.get("verification_status") == "VERIFIED"
     ]
-
-    return verified_rules
 
 
 if __name__ == "__main__":
 
     try:
-        knowledge_base = load_research_records()
+        all_rules = get_all_rules()
+        verified_rules = get_verified_rules()
 
-        print("Regulatory knowledge base loaded successfully!")
+        print("REGULATORY KNOWLEDGE BASE")
+        print("=========================")
+        print("Total research records:", len(all_rules))
+        print("Verified rules:", len(verified_rules))
+        print("Pending rules:", len(all_rules) - len(verified_rules))
 
-        print(
-            "Total research records:",
-            len(knowledge_base["requirements"])
-        )
-
-        print(
-            "Verified rules:",
-            len(get_verified_rules())
-        )
-
-        print("\nResearch requirements:")
-
-        for rule in knowledge_base["requirements"]:
+        for rule in all_rules:
             print(
                 rule["rule_id"],
-                "-",
-                rule["requirement"],
                 "-",
                 rule["verification_status"]
             )
 
     except (FileNotFoundError, ValueError, json.JSONDecodeError) as error:
-        print("Error loading regulatory records:", error)
+        print("Error:", error)
