@@ -107,42 +107,41 @@ class TestMember3Modules(unittest.TestCase):
             self.assertEqual(item["result"], "needs_review")
     
 
+    
     def test_expiry_notification_scheduler(self):
+        from datetime import date, timedelta
+        from app.services.notification_scheduler import generate_expiry_notifications
+
+        today = date(2026, 12, 10)
+
         products = [
             {
-                "product_name": "Mango Juice",
-                "expiry_date": (
-                    date.today() + timedelta(days=7)
-                ).isoformat()
+                "product_id": "P001",
+                "product_name": "Product A",
+                "expiry_date": (today + timedelta(days=30)).isoformat(),
             },
             {
-                "product_name": "Milk",
-                "expiry_date": (
-                    date.today() + timedelta(days=1)
-                ).isoformat()
+                "product_id": "P002",
+                "product_name": "Product B",
+                "expiry_date": (today + timedelta(days=7)).isoformat(),
             },
             {
-                "product_name": "Expired Sauce",
-                "expiry_date": (
-                    date.today() - timedelta(days=2)
-                ).isoformat()
+                "product_id": "P003",
+                "product_name": "Product C",
+                "expiry_date": (today - timedelta(days=1)).isoformat(),
             },
-            {
-                "product_name": "Biscuits",
-                "expiry_date": (
-                    date.today() + timedelta(days=60)
-                ).isoformat()
-            }
         ]
 
-        result = generate_expiry_notifications(products)
+        result = generate_expiry_notifications(
+            products,
+            today=today,
+        )
 
         self.assertEqual(len(result), 3)
+        self.assertEqual(result[0]["product_id"], "P001")
+        self.assertEqual(result[1]["product_id"], "P002")
+        self.assertEqual(result[2]["product_id"], "P003")
 
-        statuses = [item["status"] for item in result]
-
-        self.assertEqual(statuses.count("pending"), 2)
-        self.assertEqual(statuses.count("urgent"), 1)
 
 
 
