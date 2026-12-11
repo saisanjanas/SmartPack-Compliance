@@ -311,9 +311,210 @@ def validate_date_order(value, check, product_data):
     return FAIL, "The date relationship does not satisfy the configured check."
 
 
+
+# ---------------------------------------------------------
+# REGULATORY-SPECIFIC VALIDATORS
+# ---------------------------------------------------------
+
+def _invalid_result_for_ocr(value, check, message):
+    """
+    A malformed or missing OCR value is a definite failure only
+    when the configured OCR confidence meets the threshold.
+    Otherwise, require manual review.
+    """
+    confidence = check.get("_ocr_confidence")
+    threshold = check.get("minimum_confidence", 0.90)
+
+    try:
+        confidence = Decimal(str(confidence))
+        threshold = Decimal(str(threshold))
+    except (InvalidOperation, TypeError, ValueError):
+        return NEEDS_REVIEW, (
+            message + " OCR confidence is unavailable; manual review is required."
+        )
+
+    if confidence > 1:
+        confidence = confidence / Decimal("100")
+
+    if confidence < threshold:
+        return NEEDS_REVIEW, (
+            message + " OCR confidence is insufficient to establish a violation."
+        )
+
+    return FAIL, message
+
+
+def validate_lm_mrp_format(value, check):
+    """Check MRP text structure, not the correctness of the declared price."""
+
+    if not has_value(value):
+        return _invalid_result_for_ocr(
+            value, check, "MRP declaration was not detected."
+        )
+
+    text = str(value).strip()
+
+    text = re.sub(r"(?i)^MRP\s*[:\-]?\s*", "", text)
+    text = re.sub(
+        r"(?i)\s*\(?inclusive\s+of\s+all\s+taxes\)?\.?$",
+        "",
+        text,
+    )
+
+    text = re.sub(r"^(₹|Rs\.?|INR)\s*", "", text, flags=re.IGNORECASE)
+
+    if not re.fullmatch(
+        r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?",
+        text.strip(),
+    ):
+        return _invalid_result_for_ocr(
+            value, check, "MRP does not have a recognizable price format."
+        )
+
+    try:
+        amount = Decimal(text.replace(",", "").strip())
+    except InvalidOperation:
+        return NEEDS_REVIEW, "MRP could not be parsed reliably."
+
+    if amount <= 0:
+        return _invalid_result_for_ocr(
+            value, check, "MRP must be a positive amount."
+        )
+
+    return WARNING, (
+        "MRP has a recognizable positive price format. "
+        "Tax inclusion and legal price correctness still require verification."
+    )
+
+
+def validate_lm_net_quantity_format(value, check):
+    """Check that net quantity contains a positive number and unit."""
+
+    if not has_value(value):
+        return _invalid_result_for_ocr(
+            value, check, "Net quantity was not detected."
+        )
+
+    text = str(value).strip()
+    text = re.sub(
+        r"(?i)^(net\s+quantity|net\s+weight|quantity)\s*[:\-]?\s*",
+        "",
+        text,
+    )
+
+    pattern = (
+        r"^\s*(\d+(?:\.\d+)?)\s*"
+        r"(kg|g|mg|l|ml|m|cm|mm|number|nos?\.?|"
+        r"pcs?\.?|pieces?)\s*$"
+    )
+
+    match = re.fullmatch(pattern, text, flags=re.IGNORECASE)
+
+    if not match:
+        return _invalid_result_for_ocr(
+            value, check, "Net quantity does not have a recognizable number and unit."
+        )
+
+    try:
+        quantity = Decimal(match.group(1))
+    except InvalidOperation:
+        return NEEDS_REVIEW, "Net quantity could not be parsed reliably."
+
+    if quantity <= 0:
+        return _invalid_result_for_ocr(
+            value, check, "Net quantity must be positive."
+        )
+
+    return WARNING, (
+        "Net quantity has a recognizable positive number and unit. "
+        "Unit suitability and quantity accuracy still require verification."
+    )
+
+
+def validate_fssai_license_format(value, check):
+    """
+    FSSAI licence number format check.
+    Fourteen digits is a format check, not proof of an active licence.
+    """
+
+    if not has_value(value):
+        return _invalid_result_for_ocr(
+            value, check, "FSSAI licence number was not detected."
+        )
+
+    text = re.sub(r"(?i)^lic(?:ence|ense)?\.?\s*(?:no\.?)?\s*[:\-]?\s*", "", str(value).strip())
+
+    if not re.fullmatch(r"\d{14}", text):
+        return _invalid_result_for_ocr(
+            value, check, "FSSAI licence number must contain 14 digits."
+        )
+
+    return WARNING, (
+        "The licence number has the expected 14-digit format. "
+        "Its authenticity, holder and current validity have not been verified."
+    )
+
+
+def validate_fssai_nutrition_panel(value, check):
+    """
+    Check structural completeness of configured nutrition fields.
+    The rule configuration supplies the required nutrient keys.
+    """
+
+    required = check.get("required_nutrients")
+
+    if not isinstance(required, list) or not required:
+        return NEEDS_REVIEW, (
+            "No legally reviewed required-nutrient list is configured."
+        )
+
+    if not isinstance(value, dict):
+        return _invalid_result_for_ocr(
+            value, check, "Nutrition information was not detected as structured data."
+        )
+
+    missing = [
+        nutrient for nutrient in required
+        if nutrient not in value or not has_value(value.get(nutrient))
+    ]
+
+    if missing:
+        return _invalid_result_for_ocr(
+            value,
+            check,
+            "Required nutrition entries are missing: " + ", ".join(missing)
+        )
+
+    invalid = []
+
+    for nutrient in required:
+        try:
+            number = Decimal(str(value[nutrient]))
+            if number < 0:
+                invalid.append(nutrient)
+        except (InvalidOperation, TypeError, ValueError):
+            invalid.append(nutrient)
+
+    if invalid:
+        return _invalid_result_for_ocr(
+            value,
+            check,
+            "Nutrition entries are not valid non-negative numbers: "
+            + ", ".join(invalid)
+        )
+
+    return WARNING, (
+        "Configured nutrition entries are structurally present and numeric. "
+        "Nutrient accuracy, units, exemptions and RDA calculations "
+        "have not been verified."
+    )
+
+
+
 # ---------------------------------------------------------
 # 5. VALIDATION DISPATCH
 # ---------------------------------------------------------
+
 
 VALIDATORS = {
     "PRESENT": validate_presence,
@@ -321,7 +522,14 @@ VALIDATORS = {
     "REGEX": validate_regex,
     "NUMERIC_RANGE": validate_numeric_range,
     "DATE_FORMAT": validate_date_format,
+
+    "LM_MRP_FORMAT": validate_lm_mrp_format,
+    "LM_NET_QUANTITY_FORMAT": validate_lm_net_quantity_format,
+
+    "FSSAI_LICENSE_FORMAT": validate_fssai_license_format,
+    "FSSAI_NUTRITION_PANEL": validate_fssai_nutrition_panel,
 }
+
 
 
 def evaluate_check(rule, check, product_data):
@@ -336,6 +544,14 @@ def evaluate_check(rule, check, product_data):
         )
 
     value = get_nested_value(product_data, field)
+
+    confidence_field = check.get("confidence_field")
+
+    if confidence_field:
+        check = dict(check)
+        check["_ocr_confidence"] = get_nested_value(
+            product_data, confidence_field
+        )
 
     if check_type == "DATE_ORDER":
         result, explanation = validate_date_order(

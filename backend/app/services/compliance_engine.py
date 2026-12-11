@@ -1,3 +1,4 @@
+
 from app.services.rule_loader import (
     get_all_rules as get_research_rules,
 )
@@ -9,6 +10,15 @@ from app.services.regulatory_rule_manager import (
 from app.services.rule_evaluator import (
     evaluate_rule,
     aggregate_findings,
+)
+
+from app.services.gemini_explainer import explain_compliance_report
+
+from app.services.legal_metrology_scope import (
+    APPLICABLE,
+    NOT_APPLICABLE,
+    NEEDS_REVIEW,
+    evaluate_legal_metrology_scope,
 )
 
 
@@ -203,43 +213,198 @@ def evaluate_country_of_origin_filter(rule, product_data):
     }
 
 
+def is_lm_chapter_ii_rule(rule):
+    """
+    Identifies Legal Metrology Chapter II rules that require
+    the Rule 3 applicability assessment.
+
+    Rule 6(10A) retains its specialised e-commerce evaluation.
+    """
+
+    framework = str(
+        rule.get("framework", "")
+    ).strip().upper()
+
+    rule_id = str(
+        rule.get("rule_id", "")
+    ).strip().upper()
+
+    chapter = str(
+        rule.get("chapter", "")
+    ).strip().upper()
+
+    is_legal_metrology = (
+        framework in {
+            "LEGAL_METROLOGY",
+            "LEGAL METROLOGY",
+            "LM"
+        }
+        or rule_id.startswith("LM_PCR_")
+    )
+
+    is_chapter_ii = (
+        rule_id.startswith("LM_PCR_6_")
+        or chapter in {
+            "II",
+            "CHAPTER II",
+            "CHAPTER_II"
+        }
+    )
+
+    # Rule 6(10A) has its own specialised applicability logic.
+    if rule_id == "LM_PCR_6_10A":
+        return False
+
+    return is_legal_metrology and is_chapter_ii
+
 
 def check_compliance(product_data: dict):
     """
     Main deterministic compliance pipeline.
 
-    Evaluates all legally verified, effective and
-    automation-enabled rules returned by the rule manager.
+    1. Loads verified, effective and enabled rules.
+    2. Preserves specialised Rule 6(10A) evaluation.
+    3. Evaluates Legal Metrology Chapter II applicability.
+    4. Skips only excluded Chapter II requirements.
+    5. Keeps uncertain scope decisions under review.
+    6. Evaluates FSSAI rules independently.
+    7. Aggregates deterministic findings.
     """
 
     active_rules = get_verified_rules()
     findings = []
 
-    
+    # Determine whether a Legal Metrology scope assessment
+    # is needed for the currently active rules.
+    has_lm_chapter_ii_rules = any(
+        is_lm_chapter_ii_rule(rule)
+        for rule in active_rules
+    )
+
+    scope_assessment = None
+
+    if has_lm_chapter_ii_rules:
+        scope_assessment = evaluate_legal_metrology_scope(
+            product_data
+        )
+
+    total_rules_checked = 0
+    total_rules_skipped = 0
+
     for rule in active_rules:
-        if rule.get("rule_id") == "LM_PCR_6_10A":
+
+        rule_id = str(
+            rule.get("rule_id", "")
+        ).strip().upper()
+
+        # 1. Preserve the specialised e-commerce evaluation.
+        # This must happen before the general scope assessment.
+        if rule_id == "LM_PCR_6_10A":
+
             finding = evaluate_country_of_origin_filter(
                 rule,
                 product_data
             )
+
             rule_findings = [finding]
 
+        # 2. Apply Rule 3 scope assessment to other
+        # Legal Metrology Chapter II rules.
+        elif is_lm_chapter_ii_rule(rule):
+
+            scope_status = (
+                scope_assessment.get("status", NEEDS_REVIEW)
+                if isinstance(scope_assessment, dict)
+                else NEEDS_REVIEW
+            )
+
+            if scope_status == NOT_APPLICABLE:
+                total_rules_skipped += 1
+                continue
+
+            elif scope_status == NEEDS_REVIEW:
+
+                scope_reason = (
+                    scope_assessment.get(
+                        "reason",
+                        "The scope assessment did not establish applicability."
+                    )
+                    if isinstance(scope_assessment, dict)
+                    else "The scope assessment was unavailable."
+                )
+
+                finding = {
+                    "rule_id": rule.get("rule_id"),
+                    "result": "needs_review",
+                    "field_checked": "legal_metrology_scope",
+                    "explanation": (
+                        "The applicability of this Legal Metrology "
+                        "Chapter II requirement could not be established. "
+                        + str(scope_reason)
+                    ),
+                    "scope_assessment": scope_assessment,
+                }
+
+                rule_findings = [finding]
+
+            elif scope_status == APPLICABLE:
+
+                rule_findings = evaluate_rule(
+                    rule,
+                    product_data
+                )
+
+            else:
+                # Unknown scope statuses must never silently
+                # allow or exclude a legal requirement.
+                finding = {
+                    "rule_id": rule.get("rule_id"),
+                    "result": "needs_review",
+                    "field_checked": "legal_metrology_scope",
+                    "explanation": (
+                        "An unrecognised Legal Metrology scope "
+                        "assessment status was returned. Manual "
+                        "review is required."
+                    ),
+                    "scope_assessment": scope_assessment,
+                }
+
+                rule_findings = [finding]
+
+        # 3. FSSAI and other non-Chapter-II rules are
+        # evaluated independently.
         else:
+
             rule_findings = evaluate_rule(
                 rule,
                 product_data
             )
 
-        # Keep rule metadata consistent across specialised
-        # and generic evaluation results.
+        total_rules_checked += 1
+
+        # Preserve existing rule metadata.
         for finding in rule_findings:
-            finding.setdefault("rule_id", rule.get("rule_id"))
-            finding.setdefault("version_id", rule.get("version_id"))
-            finding.setdefault("framework", rule.get("framework"))
+
+            finding.setdefault(
+                "rule_id",
+                rule.get("rule_id")
+            )
+
+            finding.setdefault(
+                "version_id",
+                rule.get("version_id")
+            )
+
+            finding.setdefault(
+                "framework",
+                rule.get("framework")
+            )
+
             finding.setdefault(
                 "legal_reference",
                 rule.get("legal_reference")
             )
+
             finding.setdefault(
                 "source_evidence",
                 rule.get("source_evidence")
@@ -247,26 +412,52 @@ def check_compliance(product_data: dict):
 
         findings.extend(rule_findings)
 
-
+    # No findings never means compliant. Distinguish an engine with no
+    # usable rules from a run where active rules produced no findings.
     if not findings:
+        no_usable_rules = len(active_rules) == 0
+        if no_usable_rules:
+            message = (
+                "No legally verified, automation-enabled, currently effective "
+                "rules are available to evaluate this product. The engine did "
+                "not perform a legal compliance check. Manual review is required."
+            )
+            evaluation_state = "NO_USABLE_RULES"
+        else:
+            message = (
+                "No applicable rule findings were produced from the available "
+                "rules. This is not a pass result; manual review may still be necessary."
+            )
+            evaluation_state = "NO_FINDINGS"
+
         return {
             "compliance_status": "needs_review",
-            "message": (
-                "No legally verified, effective and "
-                "automation-enabled rules are currently available."
-            ),
-            "total_rules_checked": 0,
+            "message": message,
+            "evaluation_state": evaluation_state,
+            "review_required": True,
+            "total_rules_available": len(active_rules),
+            "total_rules_checked": total_rules_checked,
+            "total_rules_skipped": total_rules_skipped,
             "total_findings": 0,
+            "scope_assessment": scope_assessment,
             "results": []
         }
 
     status = aggregate_findings(findings)
 
     messages = {
-        "compliant": "All evaluated applicable requirements passed.",
-        "non_compliant": "One or more applicable requirements failed.",
-        "needs_review": "Some requirements need manual review.",
-        "warning": "One or more requirements require attention."
+        "compliant": (
+            "All evaluated applicable requirements passed."
+        ),
+        "non_compliant": (
+            "One or more applicable requirements failed."
+        ),
+        "needs_review": (
+            "Some requirements need manual review."
+        ),
+        "warning": (
+            "One or more requirements require attention."
+        )
     }
 
     return {
@@ -275,14 +466,74 @@ def check_compliance(product_data: dict):
             status,
             "Manual compliance review is required."
         ),
-        "total_rules_checked": len(active_rules),
+        "total_rules_checked": total_rules_checked,
+        "total_rules_skipped": total_rules_skipped,
         "total_findings": len(findings),
+        "scope_assessment": scope_assessment,
         "results": findings
     }
 
 
+def check_compliance_with_explanations(product_data: dict):
+    """
+    Run deterministic compliance evaluation first.
+
+    Gemini may explain findings but must never modify
+    authoritative compliance decisions or rule-engine results.
+    """
+
+    # Step 1: The deterministic rule engine makes the decision.
+    compliance_report = check_compliance(product_data)
+
+    # Step 2: Attempt AI explanations separately.
+    try:
+        explained_report = explain_compliance_report(
+            compliance_report
+        )
+
+        if not isinstance(explained_report, dict):
+            raise ValueError("Invalid explanation report.")
+
+        # Avoid modifying the original deterministic report.
+        explained_report = dict(explained_report)
+
+    except Exception:
+        explained_report = dict(compliance_report)
+
+        explained_report["ai_explanations"] = {
+            "summary": (
+                "AI explanation is unavailable. "
+                "Please review the compliance findings manually."
+            ),
+            "summary_source": "fallback",
+            "findings": [],
+        }
+
+    # Step 3: Restore all authoritative rule-engine outputs.
+    # Gemini cannot change the compliance decision.
+    authoritative_fields = [
+        "compliance_status",
+        "message",
+        "total_rules_checked",
+        "total_rules_skipped",
+        "total_findings",
+        "scope_assessment",
+        "results",
+        "evaluation_state",
+        "review_required",
+        "total_rules_available",
+    ]
+
+    for field in authoritative_fields:
+        explained_report[field] = compliance_report.get(field)
+
+    explained_report["decision_source"] = "rule_engine"
+
+    return explained_report
+
 
 if __name__ == "__main__":
+
     print("SMARTPACK COMPLIANCE ENGINE")
     print("-" * 45)
 
