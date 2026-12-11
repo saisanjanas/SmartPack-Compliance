@@ -21,7 +21,10 @@ def make_rule(
             "sub_clause": "Rule 6"
         },
         "applicability": {
-            "conditions": ["Test product applicability"]
+            "scope_status": "VERIFIED",
+            "conditions": [
+                {"field": "is_test_product", "operator": "is_true"}
+            ]
         },
         "effective_period": {
             "effective_from": effective_from,

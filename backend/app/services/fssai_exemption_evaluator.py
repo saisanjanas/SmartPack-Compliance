@@ -1,125 +1,75 @@
-
-from datetime import date
-
-
-INFANT_NUTRITION_RULE_ID = (
-    "FSSAI_LD_5_3_B_IV_INFANT_NUTRITION"
-)
+from datetime import date, datetime
 
 
-def evaluate_infant_nutrition_exemption(
-    rule,
-    product_data,
-    on_date=None
-):
+INFANT_NUTRITION_RULE_ID = "FSSAI_LD_5_3_B_IV_INFANT_NUTRITION"
+
+
+def _review(reason):
+    return {"exemption_status": "needs_review", "reason": reason}
+
+
+def evaluate_infant_nutrition_exemption(rule, product_data, on_date=None):
     """
-    Determine whether the scheduled infant-nutrition
-    exemption is authorised and applicable.
-
-    This function does not independently determine
-    whether a product legally qualifies as infant nutrition.
-    That classification must come from a verified source
-    or human review.
+    Evaluate only the configured infant-nutrition declaration exemption.
+    This is not an overall FSSAI or product-compliance decision.
+    Product classification must be explicitly supplied by an upstream
+    authoritative process or reviewer; this function does not classify food.
     """
-
-    on_date = on_date or date.today()
-
-    if isinstance(on_date, str):
+    if on_date is None:
+        on_date = date.today()
+    elif isinstance(on_date, str):
         try:
             on_date = date.fromisoformat(on_date)
         except ValueError:
-            return {
-                "exemption_status": "needs_review",
-                "reason": "Invalid evaluation date."
-            }
-
-    if not isinstance(on_date, date):
-        return {
-            "exemption_status": "needs_review",
-            "reason": "Evaluation date is invalid."
-        }
+            return _review("Invalid evaluation date.")
+    # datetime subclasses date; reject it to avoid mixed date/datetime comparisons.
+    if type(on_date) is not date:
+        return _review("Evaluation date must be a date without a time component.")
 
     if not isinstance(rule, dict) or not isinstance(product_data, dict):
-        return {
-            "exemption_status": "needs_review",
-            "reason": "Rule and product data must be structured objects."
-        }
-
+        return _review("Rule and product data must be structured objects.")
     if rule.get("rule_id") != INFANT_NUTRITION_RULE_ID:
-        return {
-            "exemption_status": "needs_review",
-            "reason": "Unexpected FSSAI rule identifier."
-        }
-
-    # Never use an unverified or disabled rule.
+        return _review("Unexpected FSSAI rule identifier.")
     if rule.get("verification_status") != "VERIFIED":
-        return {
-            "exemption_status": "not_authorized",
-            "reason": "Legal verification is pending."
-        }
-
+        return {"exemption_status": "not_authorized", "reason": "Legal verification is pending."}
     if rule.get("automation_status") != "ENABLED":
-        return {
-            "exemption_status": "not_authorized",
-            "reason": "Rule automation is not enabled."
-        }
+        return {"exemption_status": "not_authorized", "reason": "Rule automation is not enabled."}
 
-    period = rule.get("effective_period", {})
+    period = rule.get("effective_period")
+    if not isinstance(period, dict):
+        return _review("Rule effective-period metadata is missing or invalid.")
     start_text = period.get("effective_from")
     end_text = period.get("effective_until")
-
     try:
+        if not isinstance(start_text, str):
+            raise ValueError
         start_date = date.fromisoformat(start_text)
-        end_date = (
-            date.fromisoformat(end_text)
-            if end_text else None
-        )
+        end_date = date.fromisoformat(end_text) if end_text is not None else None
     except (TypeError, ValueError):
-        return {
-            "exemption_status": "needs_review",
-            "reason": "Rule effective dates are invalid."
-        }
+        return _review("Rule effective dates are invalid.")
 
-    if period.get("legal_status") not in {"IN_FORCE", "SCHEDULED"}:
-        return {
-            "exemption_status": "not_authorized",
-            "reason": "Rule is not in an applicable legal status."
-        }
-
+    legal_status = period.get("legal_status")
+    if legal_status not in {"IN_FORCE", "SCHEDULED"}:
+        return {"exemption_status": "not_authorized", "reason": "Rule is not in an applicable legal status."}
     if on_date < start_date:
         return {
             "exemption_status": "not_yet_effective",
             "effective_from": start_text,
             "reason": "The exemption is not effective yet."
         }
-
-    if end_date and on_date > end_date:
-        return {
-            "exemption_status": "not_authorized",
-            "reason": "The rule's effective period has ended."
-        }
+    if end_date is not None and on_date > end_date:
+        return {"exemption_status": "not_authorized", "reason": "The rule's effective period has ended."}
 
     category = product_data.get("food_category")
+    if not isinstance(category, str) or not category.strip():
+        return _review("A non-empty text food category is required.")
     infant_status = product_data.get("is_infant_nutrition")
-
-    if not category or infant_status is None:
-        return {
-            "exemption_status": "needs_review",
-            "reason": (
-                "Food category and infant-nutrition classification "
-                "are required."
-            )
-        }
-
-    if not isinstance(infant_status, bool):
-        return {
-            "exemption_status": "needs_review",
-            "reason": "Infant-nutrition classification must be boolean."
-        }
-
+    if type(infant_status) is not bool:
+        return _review("Infant-nutrition classification must be an explicit boolean.")
     if infant_status is False:
         return {
             "exemption_status": "does_not_apply",
+            "food_category": category.strip(),
             "reason": "Product is not classified as infant nutrition."
         }
 
@@ -127,15 +77,11 @@ def evaluate_infant_nutrition_exemption(
         "exemption_status": "exemption_applies",
         "rule_id": rule["rule_id"],
         "framework": "FSSAI",
-        "food_category": category,
-        "exempted_declarations": [
-            "per_serve_rda_percentage",
-            "servings_per_pack"
-        ],
+        "food_category": category.strip(),
+        "exempted_declarations": ["per_serve_rda_percentage", "servings_per_pack"],
         "effective_from": start_text,
         "reason": (
             "The configured infant-nutrition exemption applies. "
-            "This is an exemption determination, not an overall "
-            "product compliance result."
+            "This determination does not establish overall product compliance."
         )
     }

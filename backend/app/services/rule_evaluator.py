@@ -322,19 +322,41 @@ def _invalid_result_for_ocr(value, check, message):
     when the configured OCR confidence meets the threshold.
     Otherwise, require manual review.
     """
-    confidence = check.get("_ocr_confidence")
-    threshold = check.get("minimum_confidence", 0.90)
+    raw_confidence = check.get("_ocr_confidence")
+    raw_threshold = check.get("minimum_confidence", 0.90)
+
+    # Booleans must not be accepted as numeric confidence values.
+    if isinstance(raw_confidence, bool) or isinstance(raw_threshold, bool):
+        return NEEDS_REVIEW, (
+            message + " OCR confidence configuration is invalid; manual review is required."
+        )
 
     try:
-        confidence = Decimal(str(confidence))
-        threshold = Decimal(str(threshold))
-    except (InvalidOperation, TypeError, ValueError):
+        confidence = Decimal(str(raw_confidence).strip())
+        threshold = Decimal(str(raw_threshold).strip())
+    except (InvalidOperation, TypeError, ValueError, AttributeError):
         return NEEDS_REVIEW, (
             message + " OCR confidence is unavailable; manual review is required."
         )
 
+    if not confidence.is_finite() or not threshold.is_finite():
+        return NEEDS_REVIEW, (
+            message + " OCR confidence configuration is not finite; manual review is required."
+        )
+
+    # Accept OCR confidence as either a fraction (0..1) or percentage (0..100).
     if confidence > 1:
+        if confidence > 100:
+            return NEEDS_REVIEW, (
+                message + " OCR confidence is outside the supported 0–100 range."
+            )
         confidence = confidence / Decimal("100")
+
+    # Thresholds are configuration values and must always be fractions.
+    if confidence < 0 or confidence > 1 or threshold < 0 or threshold > 1:
+        return NEEDS_REVIEW, (
+            message + " OCR confidence or minimum-confidence threshold is out of range."
+        )
 
     if confidence < threshold:
         return NEEDS_REVIEW, (
@@ -627,7 +649,54 @@ def evaluate_rule(rule, product_data):
         ]
 
     applicability = rule.get("applicability", {})
+    if not isinstance(applicability, dict):
+        return [
+            make_finding(
+                rule,
+                NEEDS_REVIEW,
+                field="applicability",
+                explanation=(
+                    "The rule applicability configuration is malformed. "
+                    "The validator was not run; manual review is required."
+                ),
+            )
+        ]
     conditions = applicability.get("conditions", [])
+
+    # Catalogue rules that declare a scope status are production-governed
+    # rules. They may not proceed on descriptive-only or missing applicability.
+    # Older isolated unit fixtures without scope_status retain legacy behaviour.
+    if "scope_status" in applicability:
+        if applicability.get("scope_status") != "VERIFIED":
+            return [
+                make_finding(
+                    rule,
+                    NEEDS_REVIEW,
+                    field="applicability",
+                    explanation=(
+                        "The rule's applicability scope is not verified. "
+                        "The validator was not run; manual legal review is required."
+                    ),
+                )
+            ]
+
+        if (
+            not isinstance(conditions, list)
+            or not conditions
+            or any(not isinstance(item, dict) for item in conditions)
+        ):
+            return [
+                make_finding(
+                    rule,
+                    NEEDS_REVIEW,
+                    field="applicability",
+                    explanation=(
+                        "The rule has no complete machine-readable applicability "
+                        "conditions. Descriptive text cannot establish that the "
+                        "requirement applies; the validator was not run."
+                    ),
+                )
+            ]
 
     if conditions:
         machine_conditions = [
@@ -669,6 +738,14 @@ def evaluate_rule(rule, product_data):
             ]
 
     validation = rule.get("validation", {})
+    if not isinstance(validation, dict):
+        return [
+            make_finding(
+                rule,
+                NEEDS_REVIEW,
+                explanation="The rule validation configuration is malformed.",
+            )
+        ]
     method = validation.get("method")
 
     if method == "REQUIRED_FIELDS":

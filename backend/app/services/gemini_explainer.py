@@ -4,6 +4,20 @@ import json
 
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_TIMEOUT_MS = 15000
+MAX_EXPLANATION_CHARS = 4000
+
+
+def _timeout_ms():
+    """Return a bounded timeout; malformed environment values use the safe default."""
+    raw = os.getenv("GEMINI_TIMEOUT_MS", str(DEFAULT_TIMEOUT_MS))
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_TIMEOUT_MS
+    if isinstance(value, bool) or not 1000 <= value <= 120000:
+        return DEFAULT_TIMEOUT_MS
+    return value
 
 
 def _fallback_explanation():
@@ -25,8 +39,12 @@ def _generate_gemini_text(prompt):
         return None
 
     from google import genai
+    from google.genai import types
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=_timeout_ms()),
+    )
 
     response = client.models.generate_content(
         model=os.getenv("GEMINI_MODEL", DEFAULT_MODEL),
@@ -35,10 +53,11 @@ def _generate_gemini_text(prompt):
 
     explanation = getattr(response, "text", None)
 
-    if not explanation or not explanation.strip():
+    if not isinstance(explanation, str) or not explanation.strip():
         raise ValueError("Empty Gemini response")
 
-    return explanation.strip()
+    # Bound untrusted model output before returning it to application/UI layers.
+    return explanation.strip()[:MAX_EXPLANATION_CHARS]
 
 
 def explain_finding(finding):

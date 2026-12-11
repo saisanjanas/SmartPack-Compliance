@@ -49,6 +49,8 @@ def parse_date(value):
 def validate_rule(rule):
     """Validate a rule using its existing nested JSON structure."""
     errors = []
+    if not isinstance(rule, dict):
+        return {"valid": False, "errors": ["Rule record must be an object."]}
 
     required_fields = [
         "rule_id",
@@ -65,6 +67,10 @@ def validate_rule(rule):
     applicability = rule.get("applicability", {})
     effective_period = rule.get("effective_period", {})
     source_evidence = rule.get("source_evidence", {})
+    legal_reference = legal_reference if isinstance(legal_reference, dict) else {}
+    applicability = applicability if isinstance(applicability, dict) else {}
+    effective_period = effective_period if isinstance(effective_period, dict) else {}
+    source_evidence = source_evidence if isinstance(source_evidence, dict) else {}
 
     if not legal_reference.get("sub_clause"):
         errors.append("Exact legal sub-clause is missing.")
@@ -93,10 +99,39 @@ def validate_rule(rule):
     if not source_evidence.get("official_source"):
         errors.append("Official source URL is missing.")
 
-    if not applicability.get("conditions") and not applicability.get(
-        "product_categories"
-    ):
-        errors.append("Applicability conditions are missing.")
+    # Production rules require an explicit, verified scope and a complete
+    # machine-readable applicability contract. Descriptive prose is useful
+    # documentation, but it must never be treated as executable evidence.
+    if applicability.get("scope_status") != "VERIFIED":
+        errors.append("Applicability scope has not passed verification.")
+
+    conditions = applicability.get("conditions")
+    allowed_operators = {
+        "equals", "not_equals", "in", "exists", "is_true", "is_false"
+    }
+
+    if not isinstance(conditions, list) or not conditions:
+        errors.append("Machine-readable applicability conditions are missing.")
+    else:
+        for index, condition in enumerate(conditions):
+            prefix = f"Applicability condition {index + 1}"
+            if not isinstance(condition, dict):
+                errors.append(f"{prefix} must be a structured object.")
+                continue
+
+            field = condition.get("field")
+            operator = condition.get("operator")
+            if not isinstance(field, str) or not field.strip():
+                errors.append(f"{prefix} has no valid field path.")
+            if operator not in allowed_operators:
+                errors.append(f"{prefix} uses an unsupported operator.")
+            elif operator in {"equals", "not_equals", "in"} and "value" not in condition:
+                errors.append(f"{prefix} is missing its comparison value.")
+            elif operator == "in" and (
+                not isinstance(condition.get("value"), list)
+                or not condition.get("value")
+            ):
+                errors.append(f"{prefix} requires a non-empty list of values.")
 
     if rule.get("verification_status") != "VERIFIED":
         errors.append("Rule has not passed legal verification.")

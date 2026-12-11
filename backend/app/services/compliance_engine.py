@@ -102,53 +102,64 @@ def evaluate_country_of_origin_filter(rule, product_data):
     filter requirement.
 
     This evaluates online listing metadata, NOT package OCR.
+    Applicability flags and filter capabilities must be actual
+    booleans. Strings such as "false", numbers, and nulls are
+    treated as uncertain input and never coerced into legal facts.
     """
 
     applicability = rule.get("applicability", {})
     conditions = applicability.get("conditions", [])
 
-    # The rule applies only to e-commerce listings of imported
-    # packaged commodities.
     is_listing = product_data.get("is_ecommerce_listing")
     is_imported = product_data.get("is_imported")
 
-    if is_listing is None or is_imported is None:
+    # Require explicit boolean facts before deciding applicability.
+    if type(is_listing) is not bool or type(is_imported) is not bool:
         return {
             "rule_id": rule.get("rule_id"),
             "result": "needs_review",
             "field_checked": "applicability",
+            "missing_or_invalid_fields": [
+                field for field, value in (
+                    ("is_ecommerce_listing", is_listing),
+                    ("is_imported", is_imported),
+                )
+                if type(value) is not bool
+            ],
             "explanation": (
-                "Cannot establish whether this is an e-commerce "
-                "listing of an imported product."
+                "Applicability requires explicit boolean values for "
+                "e-commerce listing status and imported-product status. "
+                "Missing or non-boolean metadata cannot establish whether "
+                "the requirement applies."
             ),
             "legal_reference": rule.get("legal_reference"),
-            "applicability_conditions": conditions
+            "applicability_conditions": conditions,
         }
 
-    if is_listing is not True or is_imported is not True:
+    if not is_listing or not is_imported:
         return {
             "rule_id": rule.get("rule_id"),
             "result": "not_applicable",
             "field_checked": "applicability",
             "explanation": (
-                "This requirement does not apply because the "
-                "product is not confirmed as an imported product "
-                "sold through an e-commerce listing."
+                "The requirement is not applicable because the supplied "
+                "metadata explicitly confirms that this is not an "
+                "e-commerce listing or that the product is not imported."
             ),
-            "legal_reference": rule.get("legal_reference")
+            "legal_reference": rule.get("legal_reference"),
         }
 
-    # For applicable products, check the required listing metadata.
     required_fields = [
         "country_of_origin",
         "country_of_origin_filter_searchable",
-        "country_of_origin_filter_sortable"
+        "country_of_origin_filter_sortable",
     ]
 
+    # The source integration must distinguish a missing value from an
+    # explicitly observed false value. Do not infer false from absence.
     missing_fields = [
         field for field in required_fields
-        if field not in product_data
-        or product_data[field] is None
+        if field not in product_data or product_data[field] is None
     ]
 
     if missing_fields:
@@ -158,33 +169,66 @@ def evaluate_country_of_origin_filter(rule, product_data):
             "field_checked": "country_of_origin_filter",
             "missing_fields": missing_fields,
             "explanation": (
-                "Required listing information is missing. "
-                "A violation cannot be confirmed until the "
-                "listing is checked."
+                "Required listing metadata is missing. A violation cannot "
+                "be confirmed until the source listing is inspected."
             ),
-            "legal_reference": rule.get("legal_reference")
+            "legal_reference": rule.get("legal_reference"),
         }
 
-    # An explicitly empty country name is also a failed declaration.
-    if not has_value(product_data["country_of_origin"]):
+    origin = product_data["country_of_origin"]
+    if not isinstance(origin, str):
         return {
             "rule_id": rule.get("rule_id"),
-            "result": "fail",
+            "result": "needs_review",
             "field_checked": "country_of_origin",
-            "extracted_value": product_data["country_of_origin"],
             "explanation": (
-                "The applicable listing does not provide a "
-                "country-of-origin value."
+                "Country-of-origin metadata is not a text value. "
+                "Manual review is required."
             ),
-            "legal_reference": rule.get("legal_reference")
+            "legal_reference": rule.get("legal_reference"),
+        }
+
+    if not origin.strip():
+        return {
+            "rule_id": rule.get("rule_id"),
+            "result": "needs_review",
+            "field_checked": "country_of_origin",
+            "explanation": (
+                "The country-of-origin value is blank. Confirm the source "
+                "listing directly before treating this as a violation."
+            ),
+            "legal_reference": rule.get("legal_reference"),
+        }
+
+    searchable = product_data["country_of_origin_filter_searchable"]
+    sortable = product_data["country_of_origin_filter_sortable"]
+
+    invalid_capabilities = [
+        field for field, value in (
+            ("country_of_origin_filter_searchable", searchable),
+            ("country_of_origin_filter_sortable", sortable),
+        )
+        if type(value) is not bool
+    ]
+
+    if invalid_capabilities:
+        return {
+            "rule_id": rule.get("rule_id"),
+            "result": "needs_review",
+            "field_checked": "country_of_origin_filter",
+            "invalid_fields": invalid_capabilities,
+            "explanation": (
+                "Searchable and sortable capabilities must be supplied as "
+                "explicit booleans. Non-boolean values cannot establish "
+                "whether the filter satisfies the requirement."
+            ),
+            "legal_reference": rule.get("legal_reference"),
         }
 
     failed_checks = []
-
-    if product_data["country_of_origin_filter_searchable"] is not True:
+    if searchable is False:
         failed_checks.append("searchable")
-
-    if product_data["country_of_origin_filter_sortable"] is not True:
+    if sortable is False:
         failed_checks.append("sortable")
 
     if failed_checks:
@@ -194,22 +238,22 @@ def evaluate_country_of_origin_filter(rule, product_data):
             "field_checked": "country_of_origin_filter",
             "failed_checks": failed_checks,
             "explanation": (
-                "The country-of-origin filter does not satisfy "
-                "all required searchable and sortable conditions."
+                "The applicable listing does not satisfy all required "
+                "searchable and sortable filter conditions."
             ),
-            "legal_reference": rule.get("legal_reference")
+            "legal_reference": rule.get("legal_reference"),
         }
 
     return {
         "rule_id": rule.get("rule_id"),
         "result": "pass",
         "field_checked": "country_of_origin_filter",
-        "extracted_value": product_data["country_of_origin"],
+        "extracted_value": origin.strip(),
         "explanation": (
-            "Country of origin is provided, and the listing "
-            "filter is searchable and sortable."
+            "Country of origin is provided, and the listing filter is "
+            "explicitly confirmed as searchable and sortable."
         ),
-        "legal_reference": rule.get("legal_reference")
+        "legal_reference": rule.get("legal_reference"),
     }
 
 
