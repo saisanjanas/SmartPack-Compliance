@@ -36,6 +36,10 @@ def make_rule(
         },
         "verification_status": verification,
         "automation_status": automation,
+        "validation": {
+            "method": "CHECKS",
+            "checks": [{"field": "test_field", "type": "PRESENT"}],
+        },
     }
 
 
@@ -46,6 +50,11 @@ class TestRegulatoryRuleSafeguards(unittest.TestCase):
         self.assertTrue(
             rm.is_rule_effective(rule, date(2026, 12, 10))
         )
+
+    def test_missing_validation_configuration_is_rejected(self):
+        rule = make_rule()
+        rule.pop("validation")
+        self.assertFalse(rm.is_rule_effective(rule, date(2026, 12, 10)))
 
     def test_pending_legal_verification_is_rejected(self):
         rule = make_rule(verification="PENDING_LEGAL_REVIEW")

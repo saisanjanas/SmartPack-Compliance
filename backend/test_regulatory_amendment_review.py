@@ -44,6 +44,16 @@ class TestRegulatoryAmendmentReview(unittest.TestCase):
         record["gazette_number"] = " "
         self.assertEqual(assess_amendment_review(record, date.today())["status"], "needs_review")
 
+    def test_unapproved_source_host_rejected(self):
+        record = valid_record()
+        record["source_url"] = "https://example.com/law.pdf"
+        self.assertEqual(assess_amendment_review(record, date.today())["status"], "needs_review")
+
+    def test_http_source_rejected(self):
+        record = valid_record()
+        record["source_url"] = "http://fssai.gov.in/law.pdf"
+        self.assertEqual(assess_amendment_review(record, date.today())["status"], "needs_review")
+
     def test_non_iso_date_rejected(self):
         record = valid_record()
         record["effective_date"] = "01/07/2028"

@@ -145,7 +145,7 @@ def register_rule_6_10a_v2(reviewer):
         )
 
     replacement = build_replacement_rule(current_v1)
-    return version_manager.create_rule_version(
+    return version_manager.create_governed_rule_version(
         RULE_ID,
         replacement,
         amendment,

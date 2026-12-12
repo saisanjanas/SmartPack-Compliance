@@ -9,11 +9,28 @@ from app.services.notification_deduplicator import (
 REMINDER_DAYS = [30, 7, 1]
 
 
+def _validate_reminder_days(reminder_days):
+    """Return a normalized reminder schedule or raise ValueError."""
+    if not isinstance(reminder_days, (list, tuple)) or not reminder_days:
+        raise ValueError("reminder_days must be a non-empty list or tuple.")
+    normalized = []
+    for value in reminder_days:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("Each reminder day must be a positive integer.")
+        if value < 1 or value > 365:
+            raise ValueError("Reminder days must be between 1 and 365.")
+        if value in normalized:
+            raise ValueError("Reminder days must not contain duplicates.")
+        normalized.append(value)
+    return sorted(normalized, reverse=True)
+
+
 def generate_expiry_notifications(
     products,
     existing_notifications=None,
     today=None,
     return_metadata=False,
+    reminder_days=None,
 ):
     """
     Generate expiry notification candidates.
@@ -30,10 +47,14 @@ def generate_expiry_notifications(
     with existing callers.
 
     Set return_metadata=True to receive deduplication
-    statistics and review records.
+    statistics and review records. Reminder days are configurable
+    per call; the default remains 30, 7 and 1.
     """
 
     today = today or date.today()
+    configured_reminder_days = _validate_reminder_days(
+        REMINDER_DAYS if reminder_days is None else reminder_days
+    )
 
     candidates = []
     needs_review = []
@@ -73,7 +94,7 @@ def generate_expiry_notifications(
 
         remaining_days = (expiry - today).days
 
-        if remaining_days in REMINDER_DAYS:
+        if remaining_days in configured_reminder_days:
             reminder_days = remaining_days
             status = "pending"
             message = (

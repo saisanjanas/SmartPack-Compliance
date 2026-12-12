@@ -1,0 +1,69 @@
+
+{
+  "policy_id": "LM_PCR_CHAPTER_II_SCOPE_2026",
+  "framework": "LEGAL_METROLOGY",
+  "regulation": "Legal Metrology (Packaged Commodities) Rules, 2011",
+  "rule_reference": "Rule 3",
+  "policy_version": "1.0.0",
+  "scope": "CHAPTER_II_RETAIL_SALE_PROVISIONS",
+  "description": "Determines whether Chapter II retail-sale provisions apply to a packaged commodity.",
+  "exclusions": [
+    {
+      "exclusion_id": "LM_SCOPE_QUANTITY_OVER_25",
+      "condition": "PACKAGE_QUANTITY_EXCEEDS_GENERAL_THRESHOLD",
+      "quantity_threshold": 25,
+      "comparison": "STRICTLY_GREATER_THAN",
+      "applicable_units": ["kg", "litre"],
+      "legal_effect": "CHAPTER_II_NOT_APPLICABLE"
+    },
+    {
+      "exclusion_id": "LM_SCOPE_SPECIFIED_BAGS_OVER_50",
+      "condition": "SPECIFIED_COMMODITY_BAG_EXCEEDS_50_KG",
+      "commodity_categories": [
+        "CEMENT",
+        "FERTILIZER",
+        "AGRICULTURAL_FARM_PRODUCE"
+      ],
+      "quantity_threshold": 50,
+      "unit": "kg",
+      "package_type": "BAG",
+      "comparison": "STRICTLY_GREATER_THAN",
+      "legal_effect": "CHAPTER_II_NOT_APPLICABLE"
+    },
+    {
+      "exclusion_id": "LM_SCOPE_INDUSTRIAL_CONSUMER",
+      "condition": "INDUSTRIAL_CONSUMER_PURCHASE",
+      "requirements": [
+        "BUYER_IS_INDUSTRIAL_CONSUMER",
+        "PURCHASED_DIRECTLY_FROM_MANUFACTURER",
+        "INTENDED_FOR_USE_BY_THAT_INDUSTRY"
+      ],
+      "legal_effect": "CHAPTER_II_NOT_APPLICABLE"
+    },
+    {
+      "exclusion_id": "LM_SCOPE_INSTITUTIONAL_CONSUMER",
+      "condition": "INSTITUTIONAL_CONSUMER_PURCHASE",
+      "requirements": [
+        "BUYER_IS_INSTITUTIONAL_CONSUMER",
+        "PURCHASED_DIRECTLY_FROM_MANUFACTURER",
+        "INTENDED_FOR_USE_BY_THAT_INSTITUTION"
+      ],
+      "legal_effect": "CHAPTER_II_NOT_APPLICABLE"
+    }
+  ],
+  "evaluation_safeguards": {
+    "missing_required_information": "NEEDS_REVIEW",
+    "unknown_quantity_unit": "NEEDS_REVIEW",
+    "unknown_buyer_type": "NEEDS_REVIEW",
+    "do_not_infer_industrial_or_institutional_status": true,
+    "do_not_treat_chapter_ii_exclusion_as_total_legal_exemption": true,
+    "fssai_requirements_evaluated_separately": true
+  },
+  "legal_status": "PENDING_ENGINE_IMPLEMENTATION",
+  "automation_status": "DISABLED",
+  "source": {
+    "primary_reference": "Legal Metrology (Packaged Commodities) Rules, 2011, Rule 3",
+    "amendment_reference": "G.S.R. 629(E), dated 23 June 2017, effective 1 January 2018",
+    "verification_note": "Check subsequent amendments and applicable commodity-specific notifications before enabling automated decisions."
+  }
+}

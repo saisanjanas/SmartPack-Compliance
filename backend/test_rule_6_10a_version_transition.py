@@ -62,7 +62,7 @@ class TestRule610AVersionTransition(unittest.TestCase):
 
         with (
             patch.object(transition.version_manager, "load_catalogue", return_value=catalogue),
-            patch.object(transition.version_manager, "create_rule_version", return_value=expected) as create,
+            patch.object(transition.version_manager, "create_governed_rule_version", return_value=expected) as create,
         ):
             result = transition.register_rule_6_10a_v2("member3-review")
 
@@ -83,7 +83,7 @@ class TestRule610AVersionTransition(unittest.TestCase):
 
         with (
             patch.object(transition.version_manager, "load_catalogue", return_value=catalogue),
-            patch.object(transition.version_manager, "create_rule_version") as create,
+            patch.object(transition.version_manager, "create_governed_rule_version") as create,
         ):
             result = transition.register_rule_6_10a_v2("member3-review")
 

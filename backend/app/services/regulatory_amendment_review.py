@@ -5,6 +5,7 @@ This module tracks review readiness only. It does not interpret legal text,
 activate rules, or authorize compliance automation.
 """
 from datetime import date, datetime
+from .regulatory_knowledge_governance import is_official_https_url
 
 
 _STAGE_RANK = {
@@ -52,6 +53,9 @@ def assess_amendment_review(record, on_date):
         if not isinstance(value, str) or not value.strip():
             return {"status": "needs_review", "reason": f"Missing or invalid {key}.",
                     "automation_authorized": False}
+    if not is_official_https_url(record.get("source_url")):
+        return {"status": "needs_review", "reason": "source_url must use HTTPS on an approved official authority host.",
+                "automation_authorized": False}
 
     notification_date = _strict_date(record.get("notification_date"))
     publication_date = _strict_date(record.get("gazette_publication_date"))

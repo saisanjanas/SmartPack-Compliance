@@ -1,4 +1,6 @@
 
+from datetime import date, datetime
+
 from app.services.rule_loader import (
     get_all_rules as get_research_rules,
 )
@@ -13,6 +15,8 @@ from app.services.rule_evaluator import (
 )
 
 from app.services.gemini_explainer import explain_compliance_report
+
+from app.services.fssai_exemption_evaluator import evaluate_infant_nutrition_exemption
 
 from app.services.legal_metrology_scope import (
     APPLICABLE,
@@ -107,11 +111,41 @@ def evaluate_country_of_origin_filter(rule, product_data):
     treated as uncertain input and never coerced into legal facts.
     """
 
+    if not isinstance(rule, dict) or not isinstance(product_data, dict):
+        return {
+            "rule_id": rule.get("rule_id") if isinstance(rule, dict) else None,
+            "result": "needs_review",
+            "field_checked": "applicability",
+            "explanation": "Rule and listing metadata must be structured objects.",
+        }
+
     applicability = rule.get("applicability", {})
+    if not isinstance(applicability, dict):
+        return {
+            "rule_id": rule.get("rule_id"),
+            "result": "needs_review",
+            "field_checked": "applicability",
+            "explanation": "Rule applicability configuration is malformed.",
+        }
     conditions = applicability.get("conditions", [])
 
     is_listing = product_data.get("is_ecommerce_listing")
     is_imported = product_data.get("is_imported")
+
+    # Either explicit false fact is sufficient to disprove this AND-scope.
+    # Unknown companion facts must not turn a known non-applicable case into
+    # a false violation or unnecessary uncertainty.
+    if is_listing is False or is_imported is False:
+        return {
+            "rule_id": rule.get("rule_id"),
+            "result": "not_applicable",
+            "field_checked": "applicability",
+            "explanation": (
+                "The product is explicitly not an e-commerce listing or "
+                "is explicitly not imported; the conditional requirement does not apply."
+            ),
+            "legal_reference": rule.get("legal_reference"),
+        }
 
     # Require explicit boolean facts before deciding applicability.
     if type(is_listing) is not bool or type(is_imported) is not bool:
@@ -302,7 +336,7 @@ def is_lm_chapter_ii_rule(rule):
     return is_legal_metrology and is_chapter_ii
 
 
-def check_compliance(product_data: dict):
+def check_compliance(product_data: dict, on_date=None):
     """
     Main deterministic compliance pipeline.
 
@@ -315,7 +349,33 @@ def check_compliance(product_data: dict):
     7. Aggregates deterministic findings.
     """
 
-    active_rules = get_verified_rules()
+    if on_date is not None:
+        if isinstance(on_date, str):
+            try:
+                on_date = date.fromisoformat(on_date)
+            except ValueError:
+                on_date = None
+        if type(on_date) is not date:
+            return {
+                "compliance_status": "needs_review",
+                "message": "Evaluation date is invalid; manual review is required.",
+                "evaluation_state": "INVALID_EVALUATION_DATE",
+                "review_required": True,
+                "total_rules_available": 0,
+                "total_rules_checked": 0,
+                "total_rules_skipped": 0,
+                "total_findings": 0,
+                "scope_assessment": None,
+                "results": [],
+            }
+        active_rules = get_verified_rules(on_date)
+    else:
+        active_rules = get_verified_rules()
+
+    invalid_product_input = not isinstance(product_data, dict)
+    if invalid_product_input:
+        product_data = {}
+
     findings = []
 
     # Determine whether a Legal Metrology scope assessment
@@ -341,9 +401,32 @@ def check_compliance(product_data: dict):
             rule.get("rule_id", "")
         ).strip().upper()
 
-        # 1. Preserve the specialised e-commerce evaluation.
+        # 1. FSSAI infant-nutrition exemption is evaluated independently.
+        # It never substitutes for the base declaration requirements.
+        if rule_id == "FSSAI_LD_5_3_B_IV_INFANT_NUTRITION":
+            exemption = evaluate_infant_nutrition_exemption(
+                rule, product_data, on_date=on_date
+            )
+            exemption_status = exemption.get("exemption_status")
+            if exemption_status in {"exemption_applies", "does_not_apply"}:
+                result = "not_applicable"
+            else:
+                result = "needs_review"
+            rule_findings = [{
+                "rule_id": rule.get("rule_id"),
+                "version_id": rule.get("version_id"),
+                "framework": rule.get("framework"),
+                "field_checked": "fssai_infant_nutrition_exemption",
+                "result": result,
+                "exemption_status": exemption_status,
+                "explanation": exemption.get("reason"),
+                "legal_reference": rule.get("legal_reference"),
+                "source_evidence": rule.get("source_evidence"),
+            }]
+
+        # 2. Preserve the specialised e-commerce evaluation.
         # This must happen before the general scope assessment.
-        if rule_id == "LM_PCR_6_10A":
+        elif rule_id == "LM_PCR_6_10A":
 
             finding = evaluate_country_of_origin_filter(
                 rule,
@@ -362,12 +445,39 @@ def check_compliance(product_data: dict):
                 else NEEDS_REVIEW
             )
 
-            if scope_status == NOT_APPLICABLE:
+            scope_authorized = (
+                isinstance(scope_assessment, dict)
+                and scope_assessment.get("decision_authorized") is True
+            )
+
+            if not scope_authorized:
+                scope_reason = (
+                    scope_assessment.get(
+                        "reason",
+                        "The scope assessment is not authorized for automated legal decisions."
+                    )
+                    if isinstance(scope_assessment, dict)
+                    else "The scope assessment was unavailable."
+                )
+                finding = {
+                    "rule_id": rule.get("rule_id"),
+                    "result": "needs_review",
+                    "field_checked": "legal_metrology_scope",
+                    "explanation": (
+                        "The Legal Metrology Chapter II scope policy has not "
+                        "passed legal verification and automation approval. "
+                        "The engine did not skip or evaluate this requirement. "
+                        + str(scope_reason)
+                    ),
+                    "scope_assessment": scope_assessment,
+                }
+                rule_findings = [finding]
+
+            elif scope_status == NOT_APPLICABLE:
                 total_rules_skipped += 1
                 continue
 
             elif scope_status == NEEDS_REVIEW:
-
                 scope_reason = (
                     scope_assessment.get(
                         "reason",
@@ -376,7 +486,6 @@ def check_compliance(product_data: dict):
                     if isinstance(scope_assessment, dict)
                     else "The scope assessment was unavailable."
                 )
-
                 finding = {
                     "rule_id": rule.get("rule_id"),
                     "result": "needs_review",
@@ -388,11 +497,9 @@ def check_compliance(product_data: dict):
                     ),
                     "scope_assessment": scope_assessment,
                 }
-
                 rule_findings = [finding]
 
             elif scope_status == APPLICABLE:
-
                 rule_findings = evaluate_rule(
                     rule,
                     product_data
@@ -488,6 +595,16 @@ def check_compliance(product_data: dict):
         }
 
     status = aggregate_findings(findings)
+    if invalid_product_input:
+        # A malformed request cannot produce a legal conclusion, even if a
+        # mocked or future validator unexpectedly returns a passing result.
+        status = "needs_review"
+        findings.append({
+            "rule_id": None,
+            "result": "needs_review",
+            "field_checked": "product_data",
+            "explanation": "Product data must be a structured object. Manual review is required.",
+        })
 
     messages = {
         "compliant": (
@@ -510,6 +627,9 @@ def check_compliance(product_data: dict):
             status,
             "Manual compliance review is required."
         ),
+        "evaluation_state": "EVALUATED",
+        "review_required": status == "needs_review",
+        "total_rules_available": len(active_rules),
         "total_rules_checked": total_rules_checked,
         "total_rules_skipped": total_rules_skipped,
         "total_findings": len(findings),

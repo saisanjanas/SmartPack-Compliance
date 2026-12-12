@@ -188,3 +188,67 @@ def get_rule_history(rule_id):
         history,
         key=lambda rule: rule.get("effective_period", {}).get("effective_from") or ""
     )
+
+# Batch 21 governed APIs. Existing compatibility functions above remain intact.
+def audit_rule_lifecycle(as_of=None):
+    """Audit the persisted catalogue's version chronology without mutation."""
+    from .regulatory_lifecycle_governance import audit_rule_lifecycle as _audit
+    return _audit(load_catalogue(), as_of=as_of)
+
+
+def validate_amendment_registration(amendment):
+    """Strict Batch 21 amendment registration validation."""
+    from .regulatory_lifecycle_governance import validate_amendment_registration as _validate
+    catalogue = load_catalogue()
+    return _validate(amendment, catalogue.get("amendments", []))
+
+
+def register_amendment_record(amendment, registered_by):
+    """Register source-identified amendment metadata; never legally verifies it."""
+    if not isinstance(registered_by, str) or not registered_by.strip():
+        raise VersionManagementError("registered_by must be a non-empty reviewer identifier.")
+    validation = validate_amendment_registration(amendment)
+    if not validation["valid"]:
+        raise VersionManagementError("Invalid amendment registration: " + "; ".join(validation["errors"]))
+    catalogue = load_catalogue()
+    stored = copy.deepcopy(amendment)
+    stored["verification_status"] = "PENDING_LEGAL_REVIEW"
+    stored["review_stage"] = "SOURCE_IDENTIFIED"
+    stored["registered_by"] = registered_by.strip()
+    stored["implementation_status"] = "NOT_IMPLEMENTED"
+    stored["automation_authorized"] = False
+    catalogue["amendments"].append(stored)
+    update_statistics(catalogue)
+    save_catalogue_atomically(catalogue)
+    return {"success": True, "amendment_id": stored["amendment_id"],
+            "verification_status": stored["verification_status"],
+            "review_stage": stored["review_stage"], "automation_authorized": False}
+
+
+def preview_governed_rule_version(rule_id, new_rule, amendment_id, reviewer, as_of=None):
+    """Strict non-mutating preview before a version registration operation."""
+    from .regulatory_lifecycle_governance import preview_rule_version_transition
+    return preview_rule_version_transition(load_catalogue(), rule_id, new_rule,
+                                           amendment_id, reviewer, as_of=as_of)
+
+
+def create_governed_rule_version(rule_id, new_rule, amendment, reviewer, as_of=None):
+    """Create a replacement only after strict transition preview passes.
+
+    The existing create_rule_version remains the persistence implementation;
+    this wrapper adds chronology, source registration and transition checks.
+    Replacement automation remains disabled by design.
+    """
+    amendment_id = amendment.get("amendment_id") if isinstance(amendment, dict) else None
+    preview = preview_governed_rule_version(rule_id, new_rule, amendment_id,
+                                            reviewer, as_of=as_of)
+    if not preview.get("valid"):
+        raise VersionManagementError("Governed version transition rejected: " + "; ".join(preview.get("errors", [])))
+    # Use the persisted, source-reviewed amendment record, never caller-supplied
+    # date/source fields, as the authority for the version transition.
+    catalogue = load_catalogue()
+    stored_amendment = next((item for item in catalogue["amendments"]
+                             if item.get("amendment_id") == amendment_id), None)
+    if stored_amendment is None:
+        raise VersionManagementError("Registered amendment disappeared before version creation.")
+    return create_rule_version(rule_id, new_rule, stored_amendment, reviewer)

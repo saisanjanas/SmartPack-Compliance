@@ -3,6 +3,12 @@ import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
+from app.services.applicability_engine import (
+    APPLICABLE as RULE_APPLICABLE,
+    NOT_APPLICABLE as RULE_NOT_APPLICABLE,
+    evaluate_rule_applicability,
+)
+
 
 PASS = "pass"
 FAIL = "fail"
@@ -21,41 +27,40 @@ def has_value(value):
 
 def get_nested_value(data, path):
     """Read nested structured product data using dot notation."""
+    if (
+        not isinstance(path, str)
+        or not path.strip()
+        or len(path) > 256
+        or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", part) for part in path.split("."))
+    ):
+        return None
     current = data
-
     for part in path.split("."):
         if not isinstance(current, dict):
             return None
-
         current = current.get(part)
-
     return current
 
 
 def parse_decimal(value):
-    """Convert a numeric value or numeric string into Decimal."""
+    """Parse a complete numeric value; never extract a number from arbitrary text."""
     if isinstance(value, bool) or value is None:
         return None
-
     if isinstance(value, (int, float, Decimal)):
         try:
-            return Decimal(str(value))
-        except InvalidOperation:
+            number = Decimal(str(value))
+            return number if number.is_finite() else None
+        except (InvalidOperation, ValueError, TypeError):
             return None
-
-    # Remove common currency symbols and grouping commas.
     cleaned = str(value).strip()
-    cleaned = cleaned.replace(",", "")
-    cleaned = re.sub(r"^[₹$€£]\s*", "", cleaned)
-
-    match = re.search(r"-?\d+(?:\.\d+)?", cleaned)
-
-    if not match:
+    cleaned = re.sub(r"^(?:₹|Rs\.?|INR|\$|€|£)\s*", "", cleaned, flags=re.IGNORECASE)
+    numeric_pattern = r"[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)"
+    if not re.fullmatch(numeric_pattern, cleaned):
         return None
-
     try:
-        return Decimal(match.group())
-    except InvalidOperation:
+        number = Decimal(cleaned.replace(",", ""))
+        return number if number.is_finite() else None
+    except (InvalidOperation, ValueError, TypeError):
         return None
 
 
@@ -105,7 +110,9 @@ def make_finding(
     explanation="",
     expected=None,
     check_type=None,
+    confidence=None,
 ):
+    rule = rule if isinstance(rule, dict) else {}
     return {
         "rule_id": rule.get("rule_id", "UNKNOWN"),
         "version_id": rule.get("version_id"),
@@ -122,7 +129,7 @@ def make_finding(
         "legal_reference": rule.get("legal_reference"),
         "source_evidence": rule.get("source_evidence"),
         "verification_status": rule.get("verification_status"),
-        "confidence": None,
+        "confidence": confidence,
     }
 
 
@@ -131,60 +138,14 @@ def make_finding(
 # ---------------------------------------------------------
 
 def check_conditions(conditions, product_data):
-    """
-    Evaluate machine-readable applicability conditions.
-
-    Supported operators:
-    equals, not_equals, in, exists, is_true, is_false.
-
-    Missing information or unsupported operators require review.
-    """
-    if not conditions:
-        return NEEDS_REVIEW
-
-    for condition in conditions:
-        if not isinstance(condition, dict):
-            return NEEDS_REVIEW
-
-        field = condition.get("field")
-        operator = condition.get("operator")
-        expected = condition.get("value")
-
-        if not field or not operator:
-            return NEEDS_REVIEW
-
-        actual = get_nested_value(product_data, field)
-
-        if operator == "exists":
-            matched = has_value(actual)
-
-        elif actual is None:
-            return NEEDS_REVIEW
-
-        elif operator == "equals":
-            matched = actual == expected
-
-        elif operator == "not_equals":
-            matched = actual != expected
-
-        elif operator == "in":
-            if not isinstance(expected, list):
-                return NEEDS_REVIEW
-            matched = actual in expected
-
-        elif operator == "is_true":
-            matched = actual is True
-
-        elif operator == "is_false":
-            matched = actual is False
-
-        else:
-            return NEEDS_REVIEW
-
-        if not matched:
-            return NOT_APPLICABLE
-
-    return PASS
+    """Compatibility wrapper around the strict shared applicability evaluator."""
+    from app.services.applicability_engine import evaluate_conditions
+    status, _reason = evaluate_conditions(conditions, product_data)
+    if status == RULE_APPLICABLE:
+        return PASS
+    if status == RULE_NOT_APPLICABLE:
+        return NOT_APPLICABLE
+    return NEEDS_REVIEW
 
 
 # ---------------------------------------------------------
@@ -206,13 +167,15 @@ def validate_presence(value, check):
 def validate_allowed_values(value, check):
     allowed = check.get("allowed_values")
 
-    if not isinstance(allowed, list) or not allowed:
-        return NEEDS_REVIEW, "No verified allowed-value list is configured."
+    if not isinstance(allowed, list) or not allowed or any(
+        isinstance(item, (dict, list)) for item in allowed
+    ):
+        return NEEDS_REVIEW, "No valid verified allowed-value list is configured."
 
     if not has_value(value):
         return NEEDS_REVIEW, "The field is missing or unreadable."
 
-    if value in allowed:
+    if any(type(value) is type(item) and value == item for item in allowed):
         return PASS, "The value matches the configured allowed values."
 
     return FAIL, "The value does not match the configured allowed values."
@@ -221,15 +184,18 @@ def validate_allowed_values(value, check):
 def validate_regex(value, check):
     pattern = check.get("pattern")
 
-    if not pattern:
-        return NEEDS_REVIEW, "No validation pattern is configured."
+    if not isinstance(pattern, str) or not pattern or len(pattern) > 512:
+        return NEEDS_REVIEW, "No valid bounded validation pattern is configured."
 
     if not has_value(value):
         return NEEDS_REVIEW, "The field is missing or unreadable."
 
+    text = str(value).strip()
+    if len(text) > 4096:
+        return NEEDS_REVIEW, "The field value exceeds the supported validation length."
     try:
-        matched = re.fullmatch(pattern, str(value).strip()) is not None
-    except re.error:
+        matched = re.fullmatch(pattern, text) is not None
+    except (re.error, TypeError):
         return NEEDS_REVIEW, "The configured validation pattern is invalid."
 
     if matched:
@@ -241,8 +207,8 @@ def validate_regex(value, check):
 def validate_numeric_range(value, check):
     number = parse_decimal(value)
 
-    if number is None:
-        return NEEDS_REVIEW, "A reliable numeric value could not be read."
+    if number is None or not number.is_finite():
+        return NEEDS_REVIEW, "A reliable finite numeric value could not be read."
 
     minimum = check.get("minimum")
     maximum = check.get("maximum")
@@ -555,10 +521,21 @@ VALIDATORS = {
 
 
 def evaluate_check(rule, check, product_data):
+    if not isinstance(check, dict):
+        return make_finding(
+            rule,
+            NEEDS_REVIEW,
+            field="validation.checks",
+            explanation=(
+                "The validation check record is malformed. "
+                "The configured legal check was not executed."
+            ),
+        )
+
     field = check.get("field")
     check_type = check.get("type")
 
-    if not field or not check_type:
+    if not isinstance(field, str) or not field.strip() or not isinstance(check_type, str) or not check_type.strip():
         return make_finding(
             rule,
             NEEDS_REVIEW,
@@ -568,12 +545,11 @@ def evaluate_check(rule, check, product_data):
     value = get_nested_value(product_data, field)
 
     confidence_field = check.get("confidence_field")
-
+    confidence_value = None
     if confidence_field:
         check = dict(check)
-        check["_ocr_confidence"] = get_nested_value(
-            product_data, confidence_field
-        )
+        confidence_value = get_nested_value(product_data, confidence_field)
+        check["_ocr_confidence"] = confidence_value
 
     if check_type == "DATE_ORDER":
         result, explanation = validate_date_order(
@@ -596,6 +572,7 @@ def evaluate_check(rule, check, product_data):
         explanation=explanation,
         expected=check.get("expected"),
         check_type=check_type,
+        confidence=confidence_value,
     )
 
 
@@ -609,11 +586,17 @@ def evaluate_required_fields(rule, product_data):
 
     Presence checks produce warnings, not legal passes.
     """
-    required_fields = rule.get(
-        "validation", {}
-    ).get("required_fields", [])
+    validation = rule.get("validation", {})
+    required_fields = (
+        validation.get("required_fields")
+        if isinstance(validation, dict) else None
+    )
 
-    if not required_fields:
+    if (
+        not isinstance(required_fields, list)
+        or not required_fields
+        or any(not isinstance(field, str) or not field.strip() for field in required_fields)
+    ):
         return [
             make_finding(
                 rule,
@@ -648,6 +631,16 @@ def evaluate_rule(rule, product_data):
             )
         ]
 
+    if not isinstance(rule, dict):
+        return [
+            make_finding(
+                {},
+                NEEDS_REVIEW,
+                field="rule",
+                explanation="Rule record must be a structured object.",
+            )
+        ]
+
     applicability = rule.get("applicability", {})
     if not isinstance(applicability, dict):
         return [
@@ -661,79 +654,42 @@ def evaluate_rule(rule, product_data):
                 ),
             )
         ]
-    conditions = applicability.get("conditions", [])
 
-    # Catalogue rules that declare a scope status are production-governed
-    # rules. They may not proceed on descriptive-only or missing applicability.
-    # Older isolated unit fixtures without scope_status retain legacy behaviour.
-    if "scope_status" in applicability:
-        if applicability.get("scope_status") != "VERIFIED":
-            return [
-                make_finding(
-                    rule,
-                    NEEDS_REVIEW,
-                    field="applicability",
-                    explanation=(
-                        "The rule's applicability scope is not verified. "
-                        "The validator was not run; manual legal review is required."
-                    ),
-                )
-            ]
-
-        if (
-            not isinstance(conditions, list)
-            or not conditions
-            or any(not isinstance(item, dict) for item in conditions)
-        ):
-            return [
-                make_finding(
-                    rule,
-                    NEEDS_REVIEW,
-                    field="applicability",
-                    explanation=(
-                        "The rule has no complete machine-readable applicability "
-                        "conditions. Descriptive text cannot establish that the "
-                        "requirement applies; the validator was not run."
-                    ),
-                )
-            ]
-
-    if conditions:
-        machine_conditions = [
-            item for item in conditions if isinstance(item, dict)
-        ]
-
-        if len(machine_conditions) != len(conditions):
-            return [
-                make_finding(
-                    rule,
-                    NEEDS_REVIEW,
-                    explanation=(
-                        "Applicability contains descriptive or unsupported "
-                        "conditions that need machine-readable definitions."
-                    ),
-                )
-            ]
-
-        condition_result = check_conditions(
-            machine_conditions, product_data
+    # Preserve legacy fixtures without catalogue governance metadata.
+    # Governed rules and non-empty condition lists use the strict shared gate.
+    governed = (
+        "scope_status" in applicability
+        or rule.get("automation_status") is not None
+        or "product_categories" in applicability
+        or "exemptions" in applicability
+    )
+    has_conditions = bool(applicability.get("conditions"))
+    if governed or has_conditions:
+        assessment = evaluate_rule_applicability(
+            rule,
+            product_data,
+            require_verified_scope=governed,
         )
-
-        if condition_result == NOT_APPLICABLE:
+        applicability_status = assessment.get("status")
+        if applicability_status == RULE_NOT_APPLICABLE:
             return [
                 make_finding(
                     rule,
                     NOT_APPLICABLE,
-                    explanation="The configured applicability conditions are not met.",
+                    field="applicability",
+                    explanation=assessment.get("reason", "The rule does not apply."),
                 )
             ]
-
-        if condition_result == NEEDS_REVIEW:
+        if applicability_status != RULE_APPLICABLE:
             return [
                 make_finding(
                     rule,
                     NEEDS_REVIEW,
-                    explanation="The rule's applicability cannot be established.",
+                    field="applicability",
+                    explanation=assessment.get(
+                        "reason",
+                        "The rule's applicability cannot be established; manual review is required.",
+                    ),
                 )
             ]
 
@@ -753,7 +709,19 @@ def evaluate_rule(rule, product_data):
 
     checks = validation.get("checks", [])
 
-    if method == "CHECKS" and checks:
+    if method == "CHECKS":
+        if not isinstance(checks, list) or not checks:
+            return [
+                make_finding(
+                    rule,
+                    NEEDS_REVIEW,
+                    field="validation.checks",
+                    explanation=(
+                        "The rule has no valid non-empty list of validation "
+                        "checks. No legal conclusion can be made."
+                    ),
+                )
+            ]
         return [
             evaluate_check(rule, check, product_data)
             for check in checks
@@ -776,7 +744,9 @@ def evaluate_rule(rule, product_data):
 # ---------------------------------------------------------
 
 def aggregate_findings(findings):
-    if not findings:
+    if not isinstance(findings, list) or not findings:
+        return NEEDS_REVIEW
+    if any(not isinstance(item, dict) for item in findings):
         return NEEDS_REVIEW
 
     results = [item.get("result") for item in findings]
@@ -795,8 +765,13 @@ def aggregate_findings(findings):
     if not applicable:
         return NEEDS_REVIEW
 
+    # The project API contract has exactly three overall states:
+    # compliant, non_compliant, and needs_review. A WARNING finding is not
+    # a confirmed pass; it means the configured structural check could not
+    # establish full legal correctness. Preserve WARNING at finding level,
+    # but aggregate it to needs_review at report level.
     if WARNING in applicable:
-        return WARNING
+        return NEEDS_REVIEW
 
     if all(result == PASS for result in applicable):
         return "compliant"

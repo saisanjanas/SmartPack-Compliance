@@ -119,6 +119,13 @@ class TestComplianceEngineIntegration(unittest.TestCase):
         )
 
     @patch.object(ce, "get_verified_rules")
+    def test_explicit_non_listing_disproves_scope_even_if_import_status_missing(self, mock_rules):
+        mock_rules.return_value = [make_lm_rule()]
+        result = ce.check_compliance({"is_ecommerce_listing": False})
+        self.assertEqual(result["results"][0]["result"], "not_applicable")
+        self.assertEqual(result["compliance_status"], "needs_review")
+
+    @patch.object(ce, "get_verified_rules")
     def test_unknown_listing_applicability_requires_review(
         self,
         mock_rules
