@@ -102,17 +102,16 @@ export const InventoryPage: React.FC = () => {
       return;
     }
 
-    let uploadedUrl = values.front_image_url;
-    if (values.imageFile) {
-      const up = await productImageService.uploadProductImage(
-        values.imageFile,
-        'front',
-        editing?.id
-      );
-      uploadedUrl = up.image_url;
-    }
-
     if (editing) {
+      let uploadedUrl = values.front_image_url;
+      if (values.imageFile) {
+        const up = await productImageService.uploadProductImage(
+          values.imageFile,
+          'front',
+          editing.id
+        );
+        if (up.image_url) uploadedUrl = up.image_url;
+      }
       const updated = await productService.updateProduct(editing.id, {
         ...values,
         front_image_url: uploadedUrl,
@@ -122,8 +121,25 @@ export const InventoryPage: React.FC = () => {
     } else {
       const created = await productService.createProduct({
         ...values,
-        front_image_url: uploadedUrl,
+        front_image_url: values.front_image_url,
       });
+      if (values.imageFile && created.id) {
+        try {
+          const up = await productImageService.uploadProductImage(
+            values.imageFile,
+            'front',
+            created.id
+          );
+          if (up.image_url) created.front_image_url = up.image_url;
+        } catch (imgErr: unknown) {
+          pushToast(
+            'Image Upload Warning',
+            (imgErr as { message?: string })?.message ||
+              'Product saved, but image upload failed.',
+            'warning'
+          );
+        }
+      }
       setLiveProducts((prev) => [created, ...prev]);
       pushToast('Product Created', `${created.name} added.`, 'success');
     }

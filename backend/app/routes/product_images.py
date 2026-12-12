@@ -1,5 +1,6 @@
 
 from pathlib import Path
+from typing import Optional
 from uuid import UUID, uuid4
 
 from fastapi import (
@@ -89,20 +90,41 @@ def validate_image_content(content: bytes, mime_type: str):
         )
 
 
+def _attach_signed_url(record: dict) -> dict:
+    """Attach a short-lived signed URL for private bucket reads without making the bucket public."""
+    enriched = dict(record)
+    storage_path = enriched.get("storage_path")
+    enriched["signed_url"] = None
+    if storage_path:
+        try:
+            signed = supabase.storage.from_(BUCKET_NAME).create_signed_url(
+                storage_path, 300
+            )
+            if isinstance(signed, dict):
+                enriched["signed_url"] = (
+                    signed.get("signedURL") or signed.get("signedUrl")
+                )
+        except Exception:
+            enriched["signed_url"] = None
+    return enriched
+
+
 @router.post("/{product_id}")
 async def upload_product_image(
     product_id: UUID,
     file: UploadFile = File(...),
-    image_type: str = Form(...),
+    image_type: Optional[str] = Form(default=None),
+    side: Optional[str] = Form(default=None),
     source_dataset: str | None = Form(default=None),
     source_image_id: str | None = Form(default=None),
     user=Depends(get_current_user)
 ):
     storage_path = None
+    resolved_type = (image_type or side or "").strip().lower()
 
     try:
         # Validate image type
-        if image_type not in ["front", "back", "other"]:
+        if resolved_type not in ["front", "back", "other"]:
             raise HTTPException(
                 status_code=400,
                 detail="Image type must be front, back or other"
@@ -162,7 +184,7 @@ async def upload_product_image(
             "product_id": str(product_id),
             "storage_path": storage_path,
             "original_filename": original_filename,
-            "image_type": image_type,
+            "image_type": resolved_type,
             "mime_type": mime_type,
             "file_size": len(content),
             "source_dataset": source_dataset,
@@ -181,7 +203,7 @@ async def upload_product_image(
 
         return {
             "message": "Product image uploaded successfully",
-            "image": result.data[0]
+            "image": _attach_signed_url(result.data[0])
         }
 
     except HTTPException:
@@ -228,9 +250,11 @@ def get_product_images(
             .execute()
         )
 
+        images = [_attach_signed_url(row) for row in (result.data or [])]
+
         return {
-            "total": len(result.data),
-            "images": result.data
+            "total": len(images),
+            "images": images
         }
 
     except HTTPException:

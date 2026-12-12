@@ -1,8 +1,15 @@
 import jsPDF from 'jspdf';
+import { inspectionService } from '../services/inspectionService';
 import type { InspectionRecord } from '../types';
 import { formatComplianceLabel, formatDateTime } from './formatters';
 
 export function downloadInspectionPdfReport(inspection: InspectionRecord): void {
+  if (inspection.source === 'live_api') {
+    void inspectionService.downloadLiveReportPdf(inspection.id).catch((err) => {
+      console.error('Live PDF download failed:', err);
+    });
+    return;
+  }
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();

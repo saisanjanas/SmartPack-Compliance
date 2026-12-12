@@ -24,6 +24,7 @@ import {
 import { useAppMode } from '../../contexts/AppModeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDemoStore } from '../../contexts/DemoStoreContext';
+import { productImageService } from '../../services/productImageService';
 import { productService } from '../../services/productService';
 import type { Product } from '../../types';
 import {
@@ -128,6 +129,18 @@ export const ShopkeeperDashboard: React.FC = () => {
       ...values,
       front_image_url: values.imageFile ? undefined : values.front_image_url,
     });
+    if (values.imageFile && created.id) {
+      try {
+        const up = await productImageService.uploadProductImage(
+          values.imageFile,
+          'front',
+          created.id
+        );
+        if (up.image_url) created.front_image_url = up.image_url;
+      } catch {
+        // Product is saved; image upload warning can be surfaced in inventory
+      }
+    }
     setLiveProducts((prev) => [created, ...prev]);
     pushToast('Product Added', `${created.name} saved to backend.`, 'success');
   };

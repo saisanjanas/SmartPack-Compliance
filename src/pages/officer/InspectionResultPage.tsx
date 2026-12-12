@@ -180,6 +180,14 @@ export const InspectionResultPage: React.FC = () => {
             </div>
           </div>
         )}
+
+        {inspection.ocr_warnings && inspection.ocr_warnings.length > 0 && (
+          <div className="mt-3 rounded border border-status-warningBorder bg-status-warningBg px-3.5 py-2.5 text-xs text-status-warning space-y-1">
+            {inspection.ocr_warnings.map((w, idx) => (
+              <p key={idx}>• {w}</p>
+            ))}
+          </div>
+        )}
       </Card>
 
       {/* 3D Package Lab + Extracted Declaration Selector */}
@@ -403,6 +411,20 @@ export const InspectionResultPage: React.FC = () => {
           </div>
         </Card>
       </div>
+
+      {inspection.extracted_data.raw_ocr_text && (
+        <Card>
+          <h2 className="font-serif text-base font-bold text-mahogany">
+            Retained Raw OCR Text
+          </h2>
+          <p className="mt-0.5 text-xs text-charcoal/70">
+            Unmodified OCR transcript preserved for manual verification.
+          </p>
+          <pre className="mt-3 max-h-60 overflow-auto whitespace-pre-wrap rounded border border-sand bg-ivory/75 p-3 font-mono text-xs text-charcoal">
+            {inspection.extracted_data.raw_ocr_text}
+          </pre>
+        </Card>
+      )}
     </div>
   );
 };
