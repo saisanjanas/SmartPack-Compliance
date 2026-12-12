@@ -1,7 +1,9 @@
 
 from uuid import UUID
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.auth.client import auth_client, supabase
@@ -158,6 +160,80 @@ def get_products(
         raise HTTPException(
             status_code=500,
             detail="Could not retrieve products"
+        )
+
+
+# -----------------------------------------
+# GET PRODUCTS NEARING EXPIRY
+# -----------------------------------------
+
+@router.get("/expiry-alerts")
+def get_expiry_alerts(
+    days: int = Query(default=30, ge=1, le=365),
+    user=Depends(get_current_user)
+):
+    try:
+        if user["role"] not in [
+            "shopkeeper",
+            "customs_officer",
+            "admin"
+        ]:
+            raise HTTPException(
+                status_code=403,
+                detail="Access denied"
+            )
+
+        today = datetime.now(
+            ZoneInfo("Asia/Kolkata")
+        ).date()
+
+        cutoff_date = today + timedelta(days=days)
+
+        query = (
+            supabase.table("products")
+            .select("*")
+            .gte("expiry_date", today.isoformat())
+            .lte("expiry_date", cutoff_date.isoformat())
+        )
+
+        if user["role"] == "shopkeeper":
+            query = query.eq("created_by", user["id"])
+
+        result = query.order(
+            "expiry_date",
+            desc=False
+        ).execute()
+
+        products = []
+
+        for product in result.data or []:
+            expiry_date = datetime.strptime(
+                str(product["expiry_date"])[:10],
+                "%Y-%m-%d"
+            ).date()
+
+            product["days_remaining"] = (
+                expiry_date - today
+            ).days
+
+            products.append(product)
+
+        return {
+            "total": len(products),
+            "days_ahead": days,
+            "as_of": today.isoformat(),
+            "products": products
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        print("EXPIRY ALERTS ERROR:", repr(exc))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Could not retrieve expiry alerts"
         )
 
 

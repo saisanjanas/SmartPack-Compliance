@@ -4,10 +4,14 @@ from typing import Literal, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Depends
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, ConfigDict
 
 from app.auth.client import supabase
 from app.routes.products import get_current_user
+from app.services.pdf_report_service import generate_inspection_pdf
+from app.services.ocr_service import extract_text
+from app.services.product_extraction import extract_product_information
 
 
 router = APIRouter(prefix="/inspections", tags=["Inspections"])
@@ -21,6 +25,7 @@ class InspectionCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     product_id: UUID
+    image_id: Optional[UUID] = None
 
 
 class InspectionUpdate(BaseModel):
@@ -134,33 +139,173 @@ def create_inspection(
         )
 
         if not product.data:
-            raise HTTPException(
-                status_code=404,
-                detail="Product not found"
+            raise HTTPException(status_code=404, detail="Product not found")
+
+        # Find the requested image, or use the latest uploaded image
+        image_query = (
+            supabase.table("product_images")
+            .select("*")
+            .eq("product_id", str(data.product_id))
+        )
+
+        if data.image_id:
+            image_query = image_query.eq("id", str(data.image_id))
+
+        image_response = (
+            image_query
+            .order("uploaded_at", desc=True)
+            .limit(1)
+            .execute()
+        )
+
+        if not image_response.data:
+            # Preserve the original behaviour when no image was uploaded
+            if data.image_id:
+                raise HTTPException(
+                    status_code=404,
+                    detail="The specified image was not found for this product"
+                )
+
+            pending_response = (
+                supabase.table("inspections")
+                .insert({
+                    "product_id": str(data.product_id),
+                    "inspected_by": user["id"],
+                    "status": "pending"
+                })
+                .execute()
             )
+
+            if not pending_response.data:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Inspection could not be created"
+                )
+
+            return {
+                "message": "Inspection created successfully",
+                "inspection": pending_response.data[0]
+            }
+
+        image_record = image_response.data[0]
+
+        # Create the inspection in processing state
+        started_at = datetime.now(timezone.utc).isoformat()
 
         inspection_data = {
             "product_id": str(data.product_id),
             "inspected_by": user["id"],
-            "status": "pending"
+            "status": "processing",
+            "started_at": started_at
         }
 
-        response = (
+        created = (
             supabase.table("inspections")
             .insert(inspection_data)
             .execute()
         )
 
-        if not response.data:
+        if not created.data:
             raise HTTPException(
                 status_code=400,
                 detail="Inspection could not be created"
             )
 
-        return {
-            "message": "Inspection created successfully",
-            "inspection": response.data[0]
-        }
+        inspection = created.data[0]
+        inspection_id = inspection["id"]
+
+        try:
+            # Download the selected image from private Supabase Storage
+            image_bytes = supabase.storage.from_("product-images").download(
+                image_record["storage_path"]
+            )
+
+            if not image_bytes:
+                raise ValueError("The stored product image is empty")
+
+            # Run YOLO field detection and PaddleOCR
+            ocr_result = extract_text(image_bytes)
+
+            # Convert OCR output into structured product information
+            extracted_data = extract_product_information(ocr_result)
+
+            # Keep the full-image OCR text for the inspection report
+            text_lines = ocr_result.get("extracted_text", [])
+            raw_ocr_text = "\n".join(
+                str(line.get("text", "")).strip()
+                for line in text_lines
+                if line.get("text")
+            )
+
+            # Calculate average full-image OCR confidence
+            confidence_scores = [
+                float(line["confidence"])
+                for line in text_lines
+                if line.get("confidence") is not None
+            ]
+
+            ocr_confidence = (
+                round(sum(confidence_scores) / len(confidence_scores), 4)
+                if confidence_scores else 0.0
+            )
+
+            # Preserve information about the source image and OCR run
+            extracted_data["ocr_metadata"] = {
+                "image_id": image_record["id"],
+                "original_filename": image_record.get("original_filename"),
+                "image_type": image_record.get("image_type"),
+                "image_width": ocr_result.get("image_width"),
+                "image_height": ocr_result.get("image_height"),
+                "total_text_lines": ocr_result.get("total_text_lines", 0),
+                "total_detections": ocr_result.get("total_detections", 0),
+                "total_crop_text_lines": ocr_result.get("total_crop_text_lines", 0)
+            }
+
+            extracted_data["review_required"] = True
+
+            completed_at = datetime.now(timezone.utc).isoformat()
+
+            updated = (
+                supabase.table("inspections")
+                .update({
+                    "status": "completed",
+                    "raw_ocr_text": raw_ocr_text,
+                    "extracted_data": extracted_data,
+                    "ocr_confidence": ocr_confidence,
+                    "completed_at": completed_at
+                })
+                .eq("id", inspection_id)
+                .execute()
+            )
+
+            if not updated.data:
+                raise RuntimeError("Inspection OCR results could not be saved")
+
+            return {
+                "message": "Inspection created and OCR processing completed",
+                "inspection": updated.data[0]
+            }
+
+        except Exception as exc:
+            print("INSPECTION OCR ERROR:", repr(exc))
+
+            # Do not leave an inspection stuck in processing state
+            try:
+                supabase.table("inspections").update({
+                    "status": "failed",
+                    "extracted_data": {
+                        "review_required": True,
+                        "error": "OCR processing failed"
+                    },
+                    "completed_at": datetime.now(timezone.utc).isoformat()
+                }).eq("id", inspection_id).execute()
+            except Exception as update_exc:
+                print("FAILED TO UPDATE INSPECTION STATUS:", repr(update_exc))
+
+            raise HTTPException(
+                status_code=500,
+                detail="Inspection OCR processing failed. Check the backend terminal."
+            )
 
     except HTTPException:
         raise
@@ -173,7 +318,6 @@ def create_inspection(
         )
 
 
-# -----------------------------------------
 # GET ALL INSPECTIONS
 # -----------------------------------------
 
@@ -450,4 +594,65 @@ def get_inspection_results(
         raise HTTPException(
             status_code=500,
             detail="Could not retrieve inspection results"
+        )
+
+
+# -----------------------------------------
+# DOWNLOAD INSPECTION PDF REPORT
+# -----------------------------------------
+
+@router.get("/{inspection_id}/report")
+def download_inspection_report(
+    inspection_id: UUID,
+    user=Depends(get_current_user)
+):
+    try:
+        inspection = get_inspection_record(inspection_id, user)
+
+        product_response = (
+            supabase.table("products")
+            .select("*")
+            .eq("id", inspection["product_id"])
+            .execute()
+        )
+
+        if not product_response.data:
+            raise HTTPException(
+                status_code=404,
+                detail="Product associated with this inspection was not found"
+            )
+
+        product = product_response.data[0]
+
+        results_response = (
+            supabase.table("inspection_results")
+            .select("*")
+            .eq("inspection_id", str(inspection_id))
+            .order("created_at", desc=False)
+            .execute()
+        )
+
+        pdf_bytes = generate_inspection_pdf(
+            inspection,
+            product,
+            results_response.data or []
+        )
+
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition":
+                    f'attachment; filename="inspection-{inspection_id}.pdf"'
+            }
+        )
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        print("PDF REPORT GENERATION ERROR:", repr(exc))
+        raise HTTPException(
+            status_code=500,
+            detail="Could not generate inspection PDF report"
         )
