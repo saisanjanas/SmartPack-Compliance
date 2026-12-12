@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-ivory: #fff0da;
+    --bg-cream: #fff7eb;
+    --bg-vanilla: #f5e5cb;
+    --border-sand: #e8d3b5;
+    --border-muted: #d5bfa0;
+    --accent-terracotta: #8b3b20;
+    --accent-burnt: #c65a27;
+    --accent-amber: #ffb142;
+    --text-mahogany: #442222;
+    --bg-cocoa: #35201d;
+    --text-charcoal: #211f20;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #fff0da;
+    color: #211f20;
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  .font-editorial {
+    font-family: 'Playfair Display', Georgia, serif;
+    color: #442222;
+  }
+
+  /* Accessible focus ring across all controls */
+  *:focus-visible {
+    outline: 2px solid #c65a27;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .surface-card {
+    @apply bg-cream border border-sand rounded-md shadow-card;
+  }
+
+  .surface-panel {
+    @apply bg-vanilla border border-sand rounded-md;
+  }
+
+  .editorial-kicker {
+    @apply text-[11px] font-semibold uppercase tracking-[0.18em] text-burntOrange;
+  }
+}
+
+/* Subtle custom scrollbars matching Warm Ivory / Sand Beige aesthetic */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f5e5cb;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d5bfa0;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #8b3b20;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+h3{font-family:'DM Sans',system-ui,sans-serif;color:#442222}

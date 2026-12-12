@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720" width="720" height="720">
+  
+  <defs>
+    <radialGradient id="studioBg" cx="46%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#FFFBF2" />
+      <stop offset="55%" stop-color="#FFF0DA" />
+      <stop offset="100%" stop-color="#E7D2B3" />
+    </radialGradient>
+    <radialGradient id="rimGlow" cx="84%" cy="22%" r="54%">
+      <stop offset="0%" stop-color="#FFB142" stop-opacity="0.34" />
+      <stop offset="48%" stop-color="#C65A27" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#C65A27" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="tableTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F3E1C4" />
+      <stop offset="30%" stop-color="#EAD3B1" />
+      <stop offset="100%" stop-color="#D8BC94" />
+    </linearGradient>
+    <radialGradient id="dropShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#35201D" stop-opacity="0.34" />
+      <stop offset="60%" stop-color="#35201D" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#35201D" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="silverCanMetal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7B7F85" />
+      <stop offset="16%" stop-color="#D5D8DD" />
+      <stop offset="30%" stop-color="#FAFBFC" />
+      <stop offset="48%" stop-color="#BEC2C8" />
+      <stop offset="76%" stop-color="#878B91" />
+      <stop offset="90%" stop-color="#CFD3D8" />
+      <stop offset="100%" stop-color="#6A6E74" />
+    </linearGradient>
+    <linearGradient id="creamLabel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#DFCCB0" />
+      <stop offset="26%" stop-color="#FFF9EF" />
+      <stop offset="64%" stop-color="#FFF2DD" />
+      <stop offset="90%" stop-color="#E5D1B2" />
+      <stop offset="100%" stop-color="#CBB390" />
+    </linearGradient>
+    <linearGradient id="amberGlass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#53220B" />
+      <stop offset="18%" stop-color="#BA5D1E" />
+      <stop offset="34%" stop-color="#ED9434" />
+      <stop offset="56%" stop-color="#9A4111" />
+      <stop offset="82%" stop-color="#C86722" />
+      <stop offset="100%" stop-color="#441A08" />
+    </linearGradient>
+    <linearGradient id="brassLid" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#482F21" />
+      <stop offset="28%" stop-color="#B98A53" />
+      <stop offset="46%" stop-color="#E7C284" />
+      <stop offset="76%" stop-color="#765031" />
+      <stop offset="100%" stop-color="#352017" />
+    </linearGradient>
+    <linearGradient id="cocoaPouch" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#271513" />
+      <stop offset="24%" stop-color="#4D2D27" />
+      <stop offset="52%" stop-color="#3B211D" />
+      <stop offset="82%" stop-color="#59342C" />
+      <stop offset="100%" stop-color="#221210" />
+    </linearGradient>
+    <linearGradient id="kraftPouch" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#B08D62" />
+      <stop offset="28%" stop-color="#EBD7B9" />
+      <stop offset="66%" stop-color="#D7B88E" />
+      <stop offset="100%" stop-color="#9E7C53" />
+    </linearGradient>
+    <linearGradient id="foilSheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="46%" stop-color="#FFFFFF" stop-opacity="0.16" />
+      <stop offset="54%" stop-color="#FFFFFF" stop-opacity="0.02" />
+      <stop offset="100%" stop-color="#FFB142" stop-opacity="0.14" />
+    </linearGradient>
+    <filter id="softBlur">
+      <feGaussianBlur stdDeviation="2.2" />
+    </filter>
+  </defs>
+
+  <rect width="720" height="720" fill="url(#studioBg)" />
+  <rect width="720" height="720" fill="url(#rimGlow)" />
+  <rect x="0" y="518" width="720" height="202" fill="url(#tableTop)" />
+  <line x1="0" y1="518" x2="720" y2="518" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2" />
+  
+  <g transform="translate(360, 370) scale(1.52)">
+    <ellipse cx="0" cy="172" rx="134" ry="24" fill="url(#dropShadow)" />
+    <path d="M -100 -152 L 100 -152 L 116 142 Q 0 164 -116 142 Z" fill="url(#kraftPouch)" />
+    <rect x="-90" y="-114" width="180" height="228" rx="8" fill="#FFF7EB" stroke="#8B3B20" stroke-width="2" />
+    
+  <g transform="translate(64, -104)">
+    <rect width="16" height="16" fill="#FFF7EB" stroke="#1F6B3A" stroke-width="2" rx="2" />
+    <circle cx="8" cy="8" r="4.32" fill="#1F6B3A" />
+  </g>
+
+    <text x="0" y="-76" text-anchor="middle" font-family="sans-serif" font-size="10.5" font-weight="700" letter-spacing="2" fill="#8B3B20">VINDHYA RESERVE</text>
+    <text x="0" y="-42" text-anchor="middle" font-family="Georgia, serif" font-size="25" font-weight="700" fill="#442222">Aged Basmati</text>
+    <text x="0" y="-12" text-anchor="middle" font-family="Georgia, serif" font-size="25" font-weight="700" fill="#442222">Rice</text>
+    <ellipse cx="-24" cy="24" rx="5" ry="11" transform="rotate(-18 -24 24)" fill="#C65A27" />
+    <ellipse cx="0" cy="18" rx="5" ry="12" fill="#C65A27" />
+    <ellipse cx="24" cy="24" rx="5" ry="11" transform="rotate(18 24 24)" fill="#C65A27" />
+    <text x="0" y="64" text-anchor="middle" font-family="sans-serif" font-size="12.5" font-weight="700" fill="#211F20">NET QUANTITY: 1 kg</text>
+    <text x="0" y="84" text-anchor="middle" font-family="sans-serif" font-size="11.5" font-weight="600" fill="#8B3B20">MRP ₹195.00</text>
+    <text x="0" y="102" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#5B463F">Origin: India  •  FSSAI 10821005000314</text>
+  </g>
+
+</svg>
