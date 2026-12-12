@@ -12,6 +12,7 @@ from app.routes.products import get_current_user
 from app.services.pdf_report_service import generate_inspection_pdf
 from app.services.ocr_service import extract_text
 from app.services.product_extraction import extract_product_information
+from app.services.compliance_engine import check_compliance
 
 
 router = APIRouter(prefix="/inspections", tags=["Inspections"])
@@ -596,7 +597,6 @@ def get_inspection_results(
             detail="Could not retrieve inspection results"
         )
 
-
 # -----------------------------------------
 # DOWNLOAD INSPECTION PDF REPORT
 # -----------------------------------------
@@ -655,4 +655,91 @@ def download_inspection_report(
         raise HTTPException(
             status_code=500,
             detail="Could not generate inspection PDF report"
+        )
+
+
+# -----------------------------------------
+# RUN AI COMPLIANCE CHECK
+# -----------------------------------------
+
+@router.post("/{inspection_id}/run-compliance")
+def run_compliance_check(
+    inspection_id: UUID,
+    user=Depends(get_current_user)
+):
+    try:
+        # 1. Check officer/admin permission
+        require_officer_or_admin(user)
+
+        # 2. Retrieve inspection
+        inspection = get_inspection_record(
+            inspection_id,
+            user
+        )
+
+        if (
+            user["role"] == "customs_officer"
+            and inspection.get("inspected_by") != user["id"]
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="You can run compliance checks only on your own inspections"
+            )
+
+        # 3. Get product ID from inspection
+        product_id = inspection.get("product_id")
+
+        if not product_id:
+            raise HTTPException(
+                status_code=400,
+                detail="No product is linked to this inspection"
+            )
+
+        # 4. Fetch product details from database
+        product_response = (
+            supabase.table("products")
+            .select("*")
+            .eq("id", str(product_id))
+            .execute()
+        )
+
+        if not product_response.data:
+            raise HTTPException(
+                status_code=404,
+                detail="Linked product was not found"
+            )
+
+        product_data = product_response.data[0]
+
+        # 5. Run compliance engine
+        engine_output = check_compliance(product_data)
+
+        # 6. Update inspection status
+        update_data = {
+            "status": "completed",
+            "compliance_status": engine_output["compliance_status"]
+        }
+
+        update_response = (
+            supabase.table("inspections")
+            .update(update_data)
+            .eq("id", str(inspection_id))
+            .execute()
+        )
+
+        return {
+            "message": "Compliance check completed",
+            "inspection_id": str(inspection_id),
+            "compliance": engine_output,
+            "inspection_update": update_response.data
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        print("RUN COMPLIANCE ERROR:", repr(exc))
+        raise HTTPException(
+            status_code=500,
+            detail="Could not run compliance check. Check backend terminal."
         )

@@ -1,0 +1,487 @@
+{
+  "report_version": 1,
+  "as_of": "2026-12-12",
+  "knowledge_evidence_audit": {
+    "audit_status": "NEEDS_REVIEW",
+    "as_of": "2026-12-12",
+    "catalogue_version": "2.0.0",
+    "summary": {
+      "rule_versions_audited": 11,
+      "evidence_records_audited": 84,
+      "amendments_audited": 1,
+      "error_count": 0,
+      "warning_count": 3,
+      "informational_count": 20
+    },
+    "findings": [
+      {
+        "severity": "INFO",
+        "code": "RULE_AUTOMATION_BLOCKED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_10A_2026_V1",
+        "field": "automation_status",
+        "message": "Rule automation is not enabled."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_REVIEW_NOT_VERIFIED",
+        "record_type": "rule",
+        "record_id": "FSSAI_LD_5_3_B_IV_2026_V1",
+        "field": "verification_status",
+        "message": "Rule remains blocked pending legal verification."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_AUTOMATION_BLOCKED",
+        "record_type": "rule",
+        "record_id": "FSSAI_LD_5_3_B_IV_2026_V1",
+        "field": "automation_status",
+        "message": "Rule automation is not enabled."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_REVIEW_NOT_VERIFIED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_C_NET_QUANTITY_2026_V1",
+        "field": "verification_status",
+        "message": "Rule remains blocked pending legal verification."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_AUTOMATION_BLOCKED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_C_NET_QUANTITY_2026_V1",
+        "field": "automation_status",
+        "message": "Rule automation is not enabled."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_REVIEW_NOT_VERIFIED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_E_MRP_2026_V1",
+        "field": "verification_status",
+        "message": "Rule remains blocked pending legal verification."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_AUTOMATION_BLOCKED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_E_MRP_2026_V1",
+        "field": "automation_status",
+        "message": "Rule automation is not enabled."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_REVIEW_NOT_VERIFIED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_2_CONSUMER_CARE_2026_V1",
+        "field": "verification_status",
+        "message": "Rule remains blocked pending legal verification."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_AUTOMATION_BLOCKED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_2_CONSUMER_CARE_2026_V1",
+        "field": "automation_status",
+        "message": "Rule automation is not enabled."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_REVIEW_NOT_VERIFIED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_AA_COUNTRY_OF_ORIGIN_2026_V1",
+        "field": "verification_status",
+        "message": "Rule remains blocked pending legal verification."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_AUTOMATION_BLOCKED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_AA_COUNTRY_OF_ORIGIN_2026_V1",
+        "field": "automation_status",
+        "message": "Rule automation is not enabled."
+      },
+      {
+        "severity": "WARNING",
+        "code": "RULE_PRIMARY_SOURCE_MISSING_SUPPORTING_COPY_PRESENT",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_D_MANUFACTURE_DATE_2026_V1",
+        "field": "source_evidence.official_source",
+        "message": "A supporting official-host copy is recorded, but a direct primary authority source URL still requires confirmation."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_REVIEW_NOT_VERIFIED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_D_MANUFACTURE_DATE_2026_V1",
+        "field": "verification_status",
+        "message": "Rule remains blocked pending legal verification."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_AUTOMATION_BLOCKED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_D_MANUFACTURE_DATE_2026_V1",
+        "field": "automation_status",
+        "message": "Rule automation is not enabled."
+      },
+      {
+        "severity": "WARNING",
+        "code": "RULE_PRIMARY_SOURCE_MISSING_SUPPORTING_COPY_PRESENT",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_DA_BEST_BEFORE_2026_V1",
+        "field": "source_evidence.official_source",
+        "message": "A supporting official-host copy is recorded, but a direct primary authority source URL still requires confirmation."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_REVIEW_NOT_VERIFIED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_DA_BEST_BEFORE_2026_V1",
+        "field": "verification_status",
+        "message": "Rule remains blocked pending legal verification."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_AUTOMATION_BLOCKED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_DA_BEST_BEFORE_2026_V1",
+        "field": "automation_status",
+        "message": "Rule automation is not enabled."
+      },
+      {
+        "severity": "WARNING",
+        "code": "RULE_PRIMARY_SOURCE_MISSING_SUPPORTING_COPY_PRESENT",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_F_DIMENSIONS_2026_V1",
+        "field": "source_evidence.official_source",
+        "message": "A supporting official-host copy is recorded, but a direct primary authority source URL still requires confirmation."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_REVIEW_NOT_VERIFIED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_F_DIMENSIONS_2026_V1",
+        "field": "verification_status",
+        "message": "Rule remains blocked pending legal verification."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_AUTOMATION_BLOCKED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_F_DIMENSIONS_2026_V1",
+        "field": "automation_status",
+        "message": "Rule automation is not enabled."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_REVIEW_NOT_VERIFIED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_B_GENERIC_NAME_2026_V1",
+        "field": "verification_status",
+        "message": "Rule remains blocked pending legal verification."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_AUTOMATION_BLOCKED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_1_B_GENERIC_NAME_2026_V1",
+        "field": "automation_status",
+        "message": "Rule automation is not enabled."
+      },
+      {
+        "severity": "INFO",
+        "code": "RULE_AUTOMATION_BLOCKED",
+        "record_type": "rule",
+        "record_id": "LM_PCR_6_10A_2027_V2",
+        "field": "automation_status",
+        "message": "Rule automation is not enabled."
+      }
+    ],
+    "safety_notice": "Provenance and local-file audit only. It cannot confirm legal meaning, current law, applicability, or authorize rule activation."
+  },
+  "rule_lifecycle_audit": {
+    "status": "LIFECYCLE_AUDIT_CLEAR_NOT_APPROVAL",
+    "as_of": "2026-12-12",
+    "summary": {
+      "logical_rules": 10,
+      "rule_versions": 11,
+      "error_count": 0,
+      "warning_count": 0
+    },
+    "findings": [],
+    "safety_notice": "Lifecycle audit only. It does not establish legal validity or activate rules."
+  },
+  "fssai_amendment_register_audit": {
+    "status": "NEEDS_REVIEW",
+    "as_of": "2026-12-12",
+    "summary": {
+      "amendments_audited": 6,
+      "error_count": 0,
+      "warning_count": 18,
+      "informational_count": 8
+    },
+    "findings": [
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_PUBLICATION_DATE_UNVERIFIED",
+        "record_id": "FSSAI_LD_AMENDMENT_2021_09_10",
+        "field": "gazette_publication_date",
+        "message": "Gazette publication date is intentionally unknown and must be verified."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_EFFECTIVE_DATE_DEPENDS_ON_UNKNOWN_PUBLICATION",
+        "record_id": "FSSAI_LD_AMENDMENT_2021_09_10",
+        "field": "effective_date",
+        "message": "The notification commences on publication, but publication date is unknown."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_DIRECT_GAZETTE_URL_MISSING",
+        "record_id": "FSSAI_LD_AMENDMENT_2021_09_10",
+        "field": "direct_gazette_url",
+        "message": "The official amendment index and local Gazette PDF are recorded, but a direct Gazette PDF URL is not yet captured."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_GAZETTE_NUMBER_MISSING",
+        "record_id": "FSSAI_LD_AMENDMENT_2021_09_10",
+        "field": "gazette_number",
+        "message": "Gazette serial/issue number is not recorded and must be verified."
+      },
+      {
+        "severity": "INFO",
+        "code": "AMENDMENT_LEGAL_REVIEW_PENDING",
+        "record_id": "FSSAI_LD_AMENDMENT_2021_09_10",
+        "field": "legal_verification_status",
+        "message": "Amendment remains blocked pending legal verification."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_PUBLICATION_DATE_UNVERIFIED",
+        "record_id": "FSSAI_LD_AMENDMENT_2022_09_09",
+        "field": "gazette_publication_date",
+        "message": "Gazette publication date is intentionally unknown and must be verified."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_EFFECTIVE_DATE_DEPENDS_ON_UNKNOWN_PUBLICATION",
+        "record_id": "FSSAI_LD_AMENDMENT_2022_09_09",
+        "field": "effective_date",
+        "message": "The notification commences on publication, but publication date is unknown."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_DIRECT_GAZETTE_URL_MISSING",
+        "record_id": "FSSAI_LD_AMENDMENT_2022_09_09",
+        "field": "direct_gazette_url",
+        "message": "The official amendment index and local Gazette PDF are recorded, but a direct Gazette PDF URL is not yet captured."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_GAZETTE_NUMBER_MISSING",
+        "record_id": "FSSAI_LD_AMENDMENT_2022_09_09",
+        "field": "gazette_number",
+        "message": "Gazette serial/issue number is not recorded and must be verified."
+      },
+      {
+        "severity": "INFO",
+        "code": "AMENDMENT_LEGAL_REVIEW_PENDING",
+        "record_id": "FSSAI_LD_AMENDMENT_2022_09_09",
+        "field": "legal_verification_status",
+        "message": "Amendment remains blocked pending legal verification."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_PUBLICATION_DATE_UNVERIFIED",
+        "record_id": "FSSAI_LD_AMENDMENT_2022_10_11",
+        "field": "gazette_publication_date",
+        "message": "Gazette publication date is intentionally unknown and must be verified."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_DIRECT_GAZETTE_URL_MISSING",
+        "record_id": "FSSAI_LD_AMENDMENT_2022_10_11",
+        "field": "direct_gazette_url",
+        "message": "The official amendment index and local Gazette PDF are recorded, but a direct Gazette PDF URL is not yet captured."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_GAZETTE_NUMBER_MISSING",
+        "record_id": "FSSAI_LD_AMENDMENT_2022_10_11",
+        "field": "gazette_number",
+        "message": "Gazette serial/issue number is not recorded and must be verified."
+      },
+      {
+        "severity": "INFO",
+        "code": "AMENDMENT_LEGAL_REVIEW_PENDING",
+        "record_id": "FSSAI_LD_AMENDMENT_2022_10_11",
+        "field": "legal_verification_status",
+        "message": "Amendment remains blocked pending legal verification."
+      },
+      {
+        "severity": "INFO",
+        "code": "AMENDMENT_EFFECTIVE_DATE_REACHED_REVIEW_REQUIRED",
+        "record_id": "FSSAI_LD_AMENDMENT_2022_10_11",
+        "field": "effective_date",
+        "message": "The recorded date has arrived; verify transition and current status. No automatic activation occurs."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_PUBLICATION_DATE_UNVERIFIED",
+        "record_id": "FSSAI_LD_AMENDMENT_2025_08_08",
+        "field": "gazette_publication_date",
+        "message": "Gazette publication date is intentionally unknown and must be verified."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_DIRECT_GAZETTE_URL_MISSING",
+        "record_id": "FSSAI_LD_AMENDMENT_2025_08_08",
+        "field": "direct_gazette_url",
+        "message": "The official amendment index and local Gazette PDF are recorded, but a direct Gazette PDF URL is not yet captured."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_GAZETTE_NUMBER_MISSING",
+        "record_id": "FSSAI_LD_AMENDMENT_2025_08_08",
+        "field": "gazette_number",
+        "message": "Gazette serial/issue number is not recorded and must be verified."
+      },
+      {
+        "severity": "INFO",
+        "code": "AMENDMENT_LEGAL_REVIEW_PENDING",
+        "record_id": "FSSAI_LD_AMENDMENT_2025_08_08",
+        "field": "legal_verification_status",
+        "message": "Amendment remains blocked pending legal verification."
+      },
+      {
+        "severity": "INFO",
+        "code": "AMENDMENT_EFFECTIVE_DATE_REACHED_REVIEW_REQUIRED",
+        "record_id": "FSSAI_LD_AMENDMENT_2025_08_08",
+        "field": "effective_date",
+        "message": "The recorded date has arrived; verify transition and current status. No automatic activation occurs."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_PUBLICATION_DATE_UNVERIFIED",
+        "record_id": "FSSAI_LD_AMENDMENT_2026_03_24",
+        "field": "gazette_publication_date",
+        "message": "Gazette publication date is intentionally unknown and must be verified."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_DIRECT_GAZETTE_URL_MISSING",
+        "record_id": "FSSAI_LD_AMENDMENT_2026_03_24",
+        "field": "direct_gazette_url",
+        "message": "The official amendment index and local Gazette PDF are recorded, but a direct Gazette PDF URL is not yet captured."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_GAZETTE_NUMBER_MISSING",
+        "record_id": "FSSAI_LD_AMENDMENT_2026_03_24",
+        "field": "gazette_number",
+        "message": "Gazette serial/issue number is not recorded and must be verified."
+      },
+      {
+        "severity": "INFO",
+        "code": "AMENDMENT_LEGAL_REVIEW_PENDING",
+        "record_id": "FSSAI_LD_AMENDMENT_2026_03_24",
+        "field": "legal_verification_status",
+        "message": "Amendment remains blocked pending legal verification."
+      },
+      {
+        "severity": "WARNING",
+        "code": "AMENDMENT_DIRECT_GAZETTE_URL_MISSING",
+        "record_id": "FSSAI_LD_AMENDMENT_2026_11_06",
+        "field": "direct_gazette_url",
+        "message": "The official amendment index and local Gazette PDF are recorded, but a direct Gazette PDF URL is not yet captured."
+      },
+      {
+        "severity": "INFO",
+        "code": "AMENDMENT_LEGAL_REVIEW_PENDING",
+        "record_id": "FSSAI_LD_AMENDMENT_2026_11_06",
+        "field": "legal_verification_status",
+        "message": "Amendment remains blocked pending legal verification."
+      }
+    ],
+    "safety_notice": "Register audit only. Unknown dates remain unknown; this does not interpret or approve law and does not activate automation."
+  },
+  "local_source_manifest": {
+    "manifest_version": 1,
+    "files": [
+      {
+        "relative_path": "Legal Metrology.pdf",
+        "size_bytes": 15087868,
+        "sha256": "5a7e8fdba093077411a66eb75abe3c11ad495a2a647d4470964076addbd8282d"
+      },
+      {
+        "relative_path": "sources/fssai1.pdf",
+        "size_bytes": 1106552,
+        "sha256": "2a2980345113dd05236eb7bd4ffd008125c5a7ca5a42860ded0a8c4e52bf9046"
+      },
+      {
+        "relative_path": "sources/fssai2.pdf",
+        "size_bytes": 1015614,
+        "sha256": "65021d78a95ef03b7c0a7aa4e8a3decad53310cc3cc241fa64a1b6241e08cebb"
+      },
+      {
+        "relative_path": "sources/fssai3.pdf",
+        "size_bytes": 1112663,
+        "sha256": "dd4298cfc633f3adc3c4891367c3ffa5c0f70b798e24f534725f8877f1c94197"
+      },
+      {
+        "relative_path": "sources/fssai4.pdf",
+        "size_bytes": 2051721,
+        "sha256": "408299523db2e1693bdfef76f31e6b9ddfbfa01ff155b539e19a44ef9160e1b6"
+      },
+      {
+        "relative_path": "sources/fssai5.pdf",
+        "size_bytes": 892023,
+        "sha256": "34ea9ddef5a8c25c0bc6cf7353d042c80285f549962815210019880eaa68dcc9"
+      },
+      {
+        "relative_path": "sources/fssai6.pdf",
+        "size_bytes": 803738,
+        "sha256": "a2148db8da75e68f66065510bcbd7d17e48a82256f8d58689ecec6a35d2c737b"
+      },
+      {
+        "relative_path": "extracted_sources/fssai1_extracted.txt",
+        "size_bytes": 27995,
+        "sha256": "010b8172efc9d8bc48073f4bbabbd15391001184b2e64c3a2ab7862362d00554"
+      },
+      {
+        "relative_path": "extracted_sources/fssai2_extracted.txt",
+        "size_bytes": 18645,
+        "sha256": "9701c1919455b72057af8701a264f9fe1881f37d716cca9af59f18d7b4ac2145"
+      },
+      {
+        "relative_path": "extracted_sources/fssai3_extracted.txt",
+        "size_bytes": 15793,
+        "sha256": "5deb244f8838eb3564bcb3fcc5d66874a23d27a8f405bed2bb9eb5d75d2428b4"
+      },
+      {
+        "relative_path": "extracted_sources/fssai4_extracted.txt",
+        "size_bytes": 10686,
+        "sha256": "cdd2e25bc68919d530be3090387bcb3ce7b18866794e4ac0f01617da35b536ae"
+      },
+      {
+        "relative_path": "extracted_sources/fssai5_extracted.txt",
+        "size_bytes": 32251,
+        "sha256": "56b71d4f74de22d5f39881a81d5f675561159051175f001b7909585ab5d47b86"
+      },
+      {
+        "relative_path": "extracted_sources/fssai6_extracted.txt",
+        "size_bytes": 10604,
+        "sha256": "e8d7b3c53f8992645f0d3856b3ba6d6a258cb05de392d083451864f81de9d9da"
+      },
+      {
+        "relative_path": "extracted_sources/Legal Metrology_extracted.txt",
+        "size_bytes": 39369,
+        "sha256": "82d0cc0772330f1de8e1fc9ac1fcfe68ef60e6bf3713ac658b807fa7bbded5eb"
+      }
+    ],
+    "integrity_note": "Hashes identify the files observed during this audit; they do not establish legal currency or correctness."
+  }
+}
